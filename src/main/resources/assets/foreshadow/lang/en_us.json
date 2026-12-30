@@ -1,0 +1,7 @@
+{
+  "key.category.foreshadow.main": "Foreshadow",
+  "key.foreshadow.shadow_cache": "Shadow cache on/off",
+  "foreshadow.settings.page": "General",
+  "foreshadow.settings.shadow_cache": "Shadow cache",
+  "foreshadow.settings.shadow_cache.tooltip": "Reuses the shadows of blocks for up to 2 frames instead of drawing them again every frame. Shadows of moving plants and new chunks can be up to 2 frames late. Works at once, no restart needed."
+}
