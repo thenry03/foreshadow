@@ -1,0 +1,20 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "foreshadow.mixin",
+  "plugin": "foreshadow.audit.HookAuditPlugin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AuditClockMixin",
+    "ShadowCacheIrisPipelineMixin",
+    "ShadowCacheRenderPassAccessor",
+    "ShadowCacheSectionManagerMixin",
+    "ShadowCacheShadowRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}
