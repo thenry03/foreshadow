@@ -87,6 +87,12 @@ public abstract class Module {
 	}
 
 	/**
+	 * Called on the render thread after the player switched the module, to tell them what came of it.
+	 */
+	public void onSwitched(boolean on) {
+	}
+
+	/**
 	 * Switches the module off because of a problem it found itself. A permanent failure lasts until the game restarts;
 	 * any other is cleared by switching the module on again.
 	 */

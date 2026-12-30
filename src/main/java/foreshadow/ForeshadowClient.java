@@ -95,9 +95,6 @@ public final class ForeshadowClient implements ClientModInitializer {
 			// after a failure that can be tried again, the first press does that
 			boolean retry = cache.failureReason() != null && !cache.failurePermanent();
 			Foreshadow.setWanted(ShadowCacheModule.ID, retry || !Foreshadow.wanted(ShadowCacheModule.ID));
-			if (minecraft.player != null) {
-				minecraft.player.sendOverlayMessage(Component.literal(ShadowCacheModule.INSTANCE.status()));
-			}
 		}
 	}
 

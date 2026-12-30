@@ -103,6 +103,8 @@ public final class ShadowCacheModule extends Module {
 	private String unsupported;
 	/** The problem the chat told the player last, or null if the cache works as far as they know. */
 	private String toldProblem;
+	/** The player switched the cache on, and the next frame shows whether it works. */
+	private boolean answerDue;
 	private boolean wideFrustumUsed;
 	private boolean copied;
 	private Object savedManager;
@@ -341,6 +343,21 @@ public final class ShadowCacheModule extends Module {
 		return null;
 	}
 
+	@Override
+	public void onSwitched(boolean on) {
+		answerDue = false;
+		toldProblem = null;
+		if (!on) {
+			ChatNotices.INSTANCE.tell(NAME + " is off.");
+		} else if (failureReason() != null) {
+			ChatNotices.INSTANCE.tell(NAME + " is off until you restart the game. " + failureReason());
+		} else if (!IrisApi.getInstance().isShaderPackInUse()) {
+			ChatNotices.INSTANCE.tell(NAME + " is on and waits for a shader pack.");
+		} else {
+			answerDue = true;
+		}
+	}
+
 	/** One line for the player: whether the cache works now, and if not, why. */
 	public String status() {
 		if (!enabled()) {
@@ -445,9 +462,16 @@ public final class ShadowCacheModule extends Module {
 
 	/**
 	 * Tells the player when the cache stops working and when it works again. The same problem is told once, also after
-	 * joining another world.
+	 * joining another world. The player's own switch always gets an answer.
 	 */
 	private void announce(String problem) {
+		if (answerDue) {
+			answerDue = false;
+			unsupported = problem;
+			toldProblem = problem;
+			ChatNotices.INSTANCE.tell(NAME + (problem == null ? " is on." : " is off. " + problem));
+			return;
+		}
 		if (Objects.equals(problem, unsupported)) {
 			return;
 		}

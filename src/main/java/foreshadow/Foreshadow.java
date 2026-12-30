@@ -42,7 +42,7 @@ public final class Foreshadow {
 	}
 
 	/**
-	 * Switches a feature at once and saves the choice.
+	 * Switches a feature at once, tells the player and saves the choice.
 	 */
 	public static void setWanted(String moduleId, boolean value) {
 		Settings current = settings;
@@ -51,6 +51,7 @@ public final class Foreshadow {
 			return;
 		}
 		modules.setEnabled(moduleId, value);
+		modules.find(moduleId).ifPresent(module -> module.onSwitched(value));
 		String problem = current.set(moduleId, value);
 		if (problem != null) {
 			ChatNotices.INSTANCE.warn(problem);
