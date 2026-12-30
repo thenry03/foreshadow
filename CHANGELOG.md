@@ -2,7 +2,7 @@
 
 This file lists the notable changes in each version of Foreshadow.
 
-## [0.1.0-alpha] - [PENDING: release date]
+## [0.1.0-alpha] - 2026-12-30
 
 First public version, for Minecraft 26.3, Iris 1.12.3 and Sodium 0.9.3.
 
