@@ -81,6 +81,7 @@ public final class ShadowCacheModule extends Module {
 	private static final double ENTITY_RANGE_BLOCKS = 26;
 	private static final double UNDISTORTED_BLOCKS = 25.6;
 	private static final String NO_SHADOW_MAP = "The shader pack has no shadow map in this dimension.";
+	private static final String UNUSUAL_SHADOWS = "The shader pack draws its shadows in an unusual way.";
 	private static final int MAX_EDITS = 1024;
 	/** Iris rounds its shadow distance down to whole chunks, and the camera moves while a map is reused. */
 	private static final int REACH_MARGIN_CHUNKS = 2;
@@ -453,7 +454,10 @@ public final class ShadowCacheModule extends Module {
 			pipelineProblem = pipelineProblem(targets, directives, computes);
 			region = region(directives);
 		}
-		announce(pipelineProblem != null ? pipelineProblem : problemNow());
+		String problemNow = problemNow();
+		// a changed option is usually what makes the shadows unusual, and its name helps the player more
+		boolean optionExplains = problemNow != null && UNUSUAL_SHADOWS.equals(pipelineProblem);
+		announce(pipelineProblem != null && !optionExplains ? pipelineProblem : problemNow);
 		if (unsupported != null) {
 			return Reason.UNSUPPORTED;
 		}
@@ -518,11 +522,11 @@ public final class ShadowCacheModule extends Module {
 			return otherPack;
 		}
 		if (directives.getCullingState() != ShadowCullState.DEFAULT) {
-			return "The shader pack asks for shadow culling " + directives.getCullingState() + ".";
+			return UNUSUAL_SHADOWS;
 		}
 		for (ComputeProgram compute : computes) {
 			if (compute != null) {
-				return "The shader pack has shadow compute programs.";
+				return UNUSUAL_SHADOWS;
 			}
 		}
 		return null;
