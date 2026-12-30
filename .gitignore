@@ -1,0 +1,12 @@
+.gradle/
+build/
+run/
+logs/
+.idea/
+.vscode/
+.claude/
+.env
+*.iml
+*.jfr
+*.log
+*.zip

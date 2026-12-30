@@ -1,0 +1,83 @@
+plugins {
+	// Minecraft 26.x ships unobfuscated: the non-remapping Loom plugin, no mappings line (fabric-example-mod, branch 26.3)
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.version
+group = project.group
+
+base {
+	archivesName = 'foreshadow'
+}
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter {
+			includeGroup 'maven.modrinth'
+		}
+	}
+	mavenCentral()
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Compile only: the player installs them
+	compileOnly("maven.modrinth:iris:${project.iris_version}") { transitive = false }
+	compileOnly("maven.modrinth:sodium:${project.sodium_version}") { transitive = false }
+
+	// So a test can look up the private members the mod uses
+	testImplementation("maven.modrinth:iris:${project.iris_version}") { transitive = false }
+	testImplementation("maven.modrinth:sodium:${project.sodium_version}") { transitive = false }
+
+	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+test {
+	useJUnitPlatform()
+	testLogging {
+		events 'passed', 'skipped', 'failed'
+	}
+}
+
+// Both texts go with the jar: the LGPL is a set of extra permissions on top of the GPL
+jar {
+	from(files('LICENSE', 'LICENSE.GPL')) {
+		into 'META-INF'
+	}
+}
+
+// The same sources give the same jar, byte for byte
+tasks.withType(AbstractArchiveTask).configureEach {
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
+}
