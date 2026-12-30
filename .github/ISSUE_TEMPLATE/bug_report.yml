@@ -1,0 +1,118 @@
+name: Bug report
+description: Something looks wrong, crashes or runs worse with Foreshadow
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing an alpha. Please report one problem per issue.
+
+        **Is the shadow cache off?** That is expected with any Complementary Reimagined profile except HIGH, with some changed shader options, with any other shaderpack file, with other versions of Iris or Sodium, with Vulkan, next to Distant Horizons, Voxy or Colorwheel, and in the Nether.
+
+        **Before you paste a log, remove personal data.** Logs can contain your computer user name (in paths such as `C:\Users\name`), your Minecraft name, server addresses and chat messages. Everything you post here is public.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Say what you saw and what you expected. For visual problems, add a screenshot or a short video.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I reproduce it?
+      description: Where you were, what you did, and whether it happens every time.
+      placeholder: |
+        1. Load a world at noon
+        2. Place a block near a wall
+        3. Look at its shadow
+    validations:
+      required: true
+
+  - type: dropdown
+    id: cache-off
+    attributes:
+      label: Does it still happen with the shadow cache turned off?
+      description: You can turn it off on the Foreshadow page in Video Settings.
+      options:
+        - Yes, it still happens
+        - No, it only happens with the cache on
+        - I could not test it
+    validations:
+      required: true
+
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Fill in every line. Exact versions matter.
+      value: |
+        Foreshadow:
+        Minecraft:
+        Iris:
+        Sodium:
+        Fabric Loader:
+        Fabric API:
+        Shaderpack file name:
+    validations:
+      required: true
+
+  - type: textarea
+    id: system
+    attributes:
+      label: Computer
+      value: |
+        Graphics card:
+        Graphics driver version:
+        Operating system:
+    validations:
+      required: true
+
+  - type: textarea
+    id: shader-options
+    attributes:
+      label: Changed shader options
+      description: >-
+        Name the Complementary Reimagined profile and any option you changed, or write "none".
+        Iris saves changed options in a `.txt` file next to the shaderpack, in the `shaderpacks` folder. You can paste it here.
+    validations:
+      required: true
+
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods
+      description: List your other mods, or write "none". If you can, check whether the problem also happens without them.
+    validations:
+      required: true
+
+  - type: textarea
+    id: foreshadow-output
+    attributes:
+      label: Output of /foreshadow
+      description: Run `/foreshadow` in the game while the problem is happening, and paste what it says. If the game does not start, write that instead.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >-
+        Drag in `logs/latest.log` from your Minecraft folder, after removing personal data.
+        If the game crashed, add the newest file from `crash-reports` too.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I removed personal data from the log and the screenshots.
+          required: true
+        - label: I searched the existing issues and did not find this problem.
+          required: true

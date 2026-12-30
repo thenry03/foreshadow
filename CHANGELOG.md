@@ -1,0 +1,16 @@
+# Changelog
+
+This file lists the notable changes in each version of Foreshadow.
+
+## [0.1.0-alpha] - [PENDING: release date]
+
+First public version, for Minecraft 26.3, Iris 1.12.3 and Sodium 0.9.3.
+
+### Added
+
+- Shadow cache for Complementary Reimagined r5.10.1, which reuses the solid terrain part of the shadow map for up to two frames
+- Foreshadow page in Sodium's Video Settings, with a switch for the shadow cache
+- Optional key binding, "Shadow cache on/off", with no key set at first
+- Automatic switch-off with other shaderpacks, other versions of Iris or Sodium, and Vulkan
+- Automatic switch-off when a changed shader option is not known to be safe with the cache, with a chat message that names the option
+- `/foreshadow` command, which shows the mod's status
