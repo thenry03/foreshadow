@@ -6,7 +6,15 @@ logs/
 .vscode/
 .claude/
 .env
+.env.*
+CLAUDE.md
+AGENTS.md
+crash-reports/
+saves/
+screenshots/
 *.iml
 *.jfr
 *.log
 *.zip
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
