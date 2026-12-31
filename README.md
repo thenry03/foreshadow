@@ -72,7 +72,7 @@ The driver limited the game to 162 fps. With the cache on, over half the frames 
 | Minecraft Java Edition | 26.3 |
 | [Fabric Loader](https://fabricmc.net/use/installer/) | 0.19.5 or newer |
 | [Fabric API](https://modrinth.com/mod/fabric-api) | 0.161.0 or newer |
-| [Sodium](https://modrinth.com/mod/sodium) | 0.9.3 |
+| [Sodium](https://modrinth.com/mod/sodium) | 0.9.3 or 0.9.4 |
 | [Iris](https://modrinth.com/mod/iris) | 1.12.3 |
 | Complementary Reimagined ([Modrinth](https://modrinth.com/shader/complementary-reimagined) or [CurseForge](https://www.curseforge.com/minecraft/shaders/complementary-reimagined)) | r5.10.1, original zip |
 | Java | 25 |
@@ -106,7 +106,7 @@ The shadow cache is on by default. There are two ways to switch it on or off, an
 - If the cache is turned on at the title screen or just before turning shaders on, chat can say that it waits for a shader pack although it already works. `/foreshadow` shows the true status.
 - Shadows of waving plants, new chunks and blocks changed by someone else can be up to two frames late. When the player places or breaks a block, its shadow updates together with the block.
 
-**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. During play testing, I didn't notice any visual difference between shadow caching on and off.
+**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4 was only tested on the laptop. During play testing, I didn't notice any visual difference between shadow caching on and off.
 
 **Not tested yet:** AMD and Intel GPUs, Linux, macOS, multiplayer servers and long sessions. I used an earlier version with many other mods, but I haven't tested this release with them. Reports about any of these are welcome.
 
@@ -132,7 +132,7 @@ Not in this version. Minecraft 26.4 uses Vulkan by default, and Foreshadow only 
 
 ## Coming next
 
-This feature is planned and is not in 0.1.0-alpha.
+This feature is planned and is not in 0.1.1-alpha.
 
 **Camera reprojection (experimental):** a form of frame generation. It creates extra frames between the real ones by adapting the last frame to the current camera view, so camera movement should feel smoother. Mobs, water and animations still update at the real frame rate.
 
