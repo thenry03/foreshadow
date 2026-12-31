@@ -1,5 +1,6 @@
 package foreshadow.check;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -13,7 +14,8 @@ import net.fabricmc.loader.api.FabricLoader;
  */
 public final class SupportedVersions {
 	/** Mod ids and versions, without build metadata such as {@code +mc26.3}. */
-	static final Map<String, String> VERSIONS = Map.of("minecraft", "26.3", "iris", "1.12.3", "sodium", "0.9.3");
+	static final Map<String, List<String>> VERSIONS = Map.of("minecraft", List.of("26.3"), "iris", List.of("1.12.3"),
+			"sodium", List.of("0.9.3", "0.9.4"));
 	private static final Map<String, String> NAMES = Map.of("minecraft", "Minecraft", "iris", "Iris", "sodium",
 			"Sodium");
 
@@ -26,14 +28,15 @@ public final class SupportedVersions {
 	}
 
 	static String problem(Function<String, Optional<String>> installedVersion) {
-		for (Map.Entry<String, String> supported : new TreeMap<>(VERSIONS).entrySet()) {
+		for (Map.Entry<String, List<String>> supported : new TreeMap<>(VERSIONS).entrySet()) {
 			String name = NAMES.get(supported.getKey());
 			Optional<String> installed = installedVersion.apply(supported.getKey());
 			if (installed.isEmpty()) {
 				return name + " isn't installed.";
 			}
-			if (!installed.get().split("\\+", 2)[0].equals(supported.getValue())) {
-				return "It needs " + name + " " + supported.getValue() + ", but " + installed.get() + " is installed.";
+			if (!supported.getValue().contains(installed.get().split("\\+", 2)[0])) {
+				return "It needs " + name + " " + String.join(" or ", supported.getValue()) + ", but " + installed.get()
+						+ " is installed.";
 			}
 		}
 		return null;

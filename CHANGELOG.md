@@ -2,6 +2,12 @@
 
 This file lists the notable changes in each version of Foreshadow.
 
+## [0.1.1-alpha] - 2026-12-31
+
+### Added
+
+- Support for Sodium 0.9.4. Sodium 0.9.3 still works.
+
 ## [0.1.0-alpha] - 2026-12-30
 
 First public version, for Minecraft 26.3, Iris 1.12.3 and Sodium 0.9.3.
