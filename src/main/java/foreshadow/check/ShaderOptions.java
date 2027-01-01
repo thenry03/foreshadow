@@ -16,22 +16,46 @@ import net.irisshaders.iris.shaderpack.option.values.OptionValues;
 /**
  * Finds changed shader options that could break the shadow cache.
  *
- * <p>{@code safe-options.txt} names the options of Complementary Reimagined r5.10.1 that its shadow programs, the
- * files they include and its shadow settings never use, directly or through another definition. Any other option must
- * have its default value: one that is not on the list counts as unsafe.
+ * <p>The safe options of a pack are those that its shadow programs, the files they include and its shadow settings
+ * never use, directly or through another definition. Any other option must have its default value or one that is known
+ * to work: an option that is not on the list counts as unsafe.
  */
 public final class ShaderOptions {
-	private static final String SAFE_OPTIONS = "/foreshadow/safe-options.txt";
-	private static final Set<String> SAFE = readSafeOptions();
+	private final Set<String> safe;
+	private final Map<String, Set<String>> safeValues;
+	private final Map<String, String> low;
 
-	private ShaderOptions() {
+	/**
+	 * @param safe the options that may have any value.
+	 * @param safeValues for other options, the values that work besides the default.
+	 * @param low the shadow settings of the profile LOW, which is not supported.
+	 */
+	ShaderOptions(Set<String> safe, Map<String, Set<String>> safeValues, Map<String, String> low) {
+		this.safe = safe;
+		this.safeValues = safeValues;
+		this.low = low;
+	}
+
+	/**
+	 * @param resource a file in the jar with one safe option per line.
+	 */
+	static ShaderOptions read(String resource, Map<String, Set<String>> safeValues, Map<String, String> low) {
+		try (InputStream stream = ShaderOptions.class.getResourceAsStream(resource)) {
+			if (stream == null) {
+				throw new IllegalStateException(resource + " is missing");
+			}
+			return new ShaderOptions(new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines()
+					.filter(line -> !line.isBlank()).collect(Collectors.toUnmodifiableSet()), safeValues, low);
+		} catch (IOException exception) {
+			throw new UncheckedIOException(exception);
+		}
 	}
 
 	/**
 	 * @param values the options in use. Some of them can change while playing without a reload of the pack.
-	 * @return a sentence that names a changed option that is not known to be safe, or null.
+	 * @return a sentence that names the profile LOW or a changed option that is not known to be safe, or null.
 	 */
-	public static String problem(OptionValues values) {
+	public String problem(OptionValues values) {
 		if (!(values instanceof MutableOptionValues changed)) {
 			return "Iris doesn't say which shader options are changed.";
 		}
@@ -43,8 +67,11 @@ public final class ShaderOptions {
 						? options.getStringOptions().get(name).getOption().getDefaultValue() : null);
 	}
 
-	static String problem(Map<String, Boolean> switches, Map<String, String> settings,
+	String problem(Map<String, Boolean> switches, Map<String, String> settings,
 			Function<String, Boolean> defaultSwitch, Function<String, String> defaultSetting) {
+		if (settings.entrySet().containsAll(low.entrySet())) {
+			return "The shader profile LOW isn't supported. Choose HIGH or MEDIUM to use the cache.";
+		}
 		String first = null;
 		int count = 0;
 		for (Map.Entry<String, Boolean> entry : switches.entrySet()) {
@@ -66,24 +93,14 @@ public final class ShaderOptions {
 				+ " can affect shadows. Reset it to its default to use the cache.";
 	}
 
-	private static <T> boolean unsafe(Map.Entry<String, T> entry, Function<String, T> defaults) {
-		return !SAFE.contains(entry.getKey()) && !entry.getValue().equals(defaults.apply(entry.getKey()));
+	private <T> boolean unsafe(Map.Entry<String, T> entry, Function<String, T> defaults) {
+		String name = entry.getKey();
+		return !safe.contains(name) && !entry.getValue().equals(defaults.apply(name))
+				&& !safeValues.getOrDefault(name, Set.of()).contains(entry.getValue());
 	}
 
 	/** Always the same name for the same options, whatever the order of the map. */
 	private static String earlier(String first, String name) {
 		return first == null || name.compareTo(first) < 0 ? name : first;
-	}
-
-	private static Set<String> readSafeOptions() {
-		try (InputStream stream = ShaderOptions.class.getResourceAsStream(SAFE_OPTIONS)) {
-			if (stream == null) {
-				throw new IllegalStateException(SAFE_OPTIONS + " is missing");
-			}
-			return new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines().filter(line -> !line.isBlank())
-					.collect(Collectors.toUnmodifiableSet());
-		} catch (IOException exception) {
-			throw new UncheckedIOException(exception);
-		}
 	}
 }

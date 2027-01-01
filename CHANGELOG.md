@@ -2,6 +2,19 @@
 
 This file lists the notable changes in each version of Foreshadow.
 
+## [0.2.0-alpha] - 2027-01-01
+
+### Added
+
+- Support for Complementary Unbound r5.10.1
+- Support for the profile MEDIUM, next to HIGH, with both Complementary Reimagined and Complementary Unbound
+- A chat message that says the profile LOW isn't supported. The shadow cache stays off with it, as before.
+
+### Changed
+
+- When a shaderpack draws its shadows in an unusual way, the message now says which way
+- The message that the shadow cache waits for a shaderpack is no longer shown if one was chosen in the meantime
+
 ## [0.1.1-alpha] - 2026-12-31
 
 ### Added

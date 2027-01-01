@@ -7,7 +7,7 @@ body:
       value: |
         Thanks for testing an alpha. Please report one problem per issue.
 
-        **Is the shadow cache off?** That is expected with any Complementary Reimagined profile except HIGH, with some changed shader options, with any other shaderpack file, with other versions of Iris or Sodium, with Vulkan, next to Distant Horizons, Voxy or Colorwheel, and in the Nether.
+        **Is the shadow cache off?** That is expected with any profile of Complementary Reimagined or Unbound except HIGH and MEDIUM, with some changed shader options, with any other shaderpack file, with other versions of Iris or Sodium, with Vulkan, next to Distant Horizons, Voxy or Colorwheel, and in the Nether.
 
         **Before you paste a log, remove personal data.** Logs can contain your computer user name (in paths such as `C:\Users\name`), your Minecraft name, server addresses and chat messages. Everything you post here is public.
 
@@ -75,7 +75,7 @@ body:
     attributes:
       label: Changed shader options
       description: >-
-        Name the Complementary Reimagined profile and any option you changed, or write "none".
+        Name the shaderpack, its profile and any option you changed, or write "none".
         Iris saves changed options in a `.txt` file next to the shaderpack, in the `shaderpacks` folder. You can paste it here.
     validations:
       required: true

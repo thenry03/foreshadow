@@ -7,34 +7,42 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
- * Recognises the one shader pack the mod knows by the SHA-256 of its zip. The file is only read, never changed.
+ * Recognises the shader packs the mod knows by the SHA-256 of their zip. The file is only read, never changed.
+ *
+ * @param pack the supported pack, or null.
+ * @param problem a sentence that says why it is none, or null. Holds no path, only the file's name.
  */
-public final class ShaderPackFile {
-	static final String SUPPORTED_NAME = "Complementary Reimagined r5.10.1";
-	/** Of ComplementaryReimagined_r5.10.1.zip as its author publishes it. */
-	private static final String SUPPORTED_SHA_256 = "f40440916515ce17ce51f86a974b3fcbf40b29a776138ab2d31d3a2a6cc5a928";
-	private static final long SUPPORTED_BYTES = 567_666;
+public record ShaderPackFile(SupportedPack pack, String problem) {
 	private static final int BUFFER_BYTES = 1 << 16;
 
-	private ShaderPackFile() {
+	public static ShaderPackFile read(Path directory, String packName) {
+		return read(directory, packName, SupportedPack.ALL);
 	}
 
-	/**
-	 * @return a sentence that says why this is not the supported pack, or null. Holds no path, only the file's name.
-	 */
-	public static String problem(Path directory, String packName) {
+	static ShaderPackFile read(Path directory, String packName, List<SupportedPack> supported) {
+		String names = supported.stream().map(SupportedPack::name).collect(Collectors.joining(" or "));
 		Path pack = directory.resolve(packName);
 		if (Files.isDirectory(pack)) {
-			return "The shader pack is a folder. It works only with the original zip of " + SUPPORTED_NAME + ".";
+			return new ShaderPackFile(null,
+					"The shader pack is a folder. It works only with the original zip of " + names + ".");
 		}
 		try {
-			// the size first: a large pack takes long to read
-			return Files.size(pack) == SUPPORTED_BYTES && sha256(pack).equals(SUPPORTED_SHA_256) ? null
-					: "It works only with the unchanged " + SUPPORTED_NAME + ", and this is " + packName + ".";
+			long bytes = Files.size(pack);
+			for (SupportedPack known : supported) {
+				// the size first: a large pack takes long to read
+				if (bytes == known.bytes() && sha256(pack).equals(known.sha256())) {
+					return new ShaderPackFile(known, null);
+				}
+			}
+			return new ShaderPackFile(null,
+					"It works only with the unchanged " + names + ", and this is " + packName + ".");
 		} catch (IOException exception) {
-			return "The shader pack " + packName + " can't be read (" + exception.getClass().getSimpleName() + ").";
+			return new ShaderPackFile(null,
+					"The shader pack " + packName + " can't be read (" + exception.getClass().getSimpleName() + ").");
 		}
 	}
 
