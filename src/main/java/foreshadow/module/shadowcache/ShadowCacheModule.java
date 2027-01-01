@@ -59,8 +59,9 @@ import foreshadow.module.shadowcache.Decision.Reason;
  * Sodium's own terrain setup runs in every frame, because it also advances its buffers and builds chunks that only the
  * shadow pass sees.
  *
- * <p>It works only with the packs it was made for: what may be reused depends on what its shadow programs do. With
- * any other pack, dimension or shadow setting Iris draws every map as always. Render thread.
+ * <p>It works only with the packs it was made for: what may be reused depends on what its shadow programs do. Other
+ * versions of them have to pass {@link ShadowPrograms}. With any other pack, dimension or shadow setting Iris draws
+ * every map as always. Render thread.
  */
 public final class ShadowCacheModule extends Module {
 	public static final String ID = "shadowCache";
@@ -102,6 +103,8 @@ public final class ShadowCacheModule extends Module {
 	private String pipelineProblem;
 	/** The shader pack of this pipeline, or null if the cache does not know it. */
 	private SupportedPack pack;
+	/** What the player should know about an untested version of the pack, or null. */
+	private String packWarning;
 	private boolean wideFrustumUsed;
 	private boolean copied;
 	private Object savedManager;
@@ -383,6 +386,9 @@ public final class ShadowCacheModule extends Module {
 		if (!reasons.isEmpty()) {
 			lines.add("Reasons:" + reasons);
 		}
+		if (packWarning != null) {
+			lines.add(packWarning);
+		}
 		return lines;
 	}
 
@@ -405,6 +411,7 @@ public final class ShadowCacheModule extends Module {
 		checkedPipeline = null;
 		pipelineProblem = null;
 		pack = null;
+		packWarning = null;
 		messages.forgetProblem();
 		savedManager = null;
 		editedSections.clear();
@@ -449,6 +456,7 @@ public final class ShadowCacheModule extends Module {
 		if (messages.problem() != null) {
 			return Reason.UNSUPPORTED;
 		}
+		messages.warnOnce(packWarning);
 		return targets.isFullClearRequired() ? Reason.FULL_CLEAR : null;
 	}
 
@@ -467,12 +475,15 @@ public final class ShadowCacheModule extends Module {
 				.map(current -> pack.options().problem(current.getShaderPackOptions().getOptionValues())).orElse(null);
 	}
 
-	/** The part of the map that changes in every frame; all of it if the pack draws entities farther out. */
+	/**
+	 * The part of the map that changes in every frame; all of it if the pack draws entities farther out, or if it is not
+	 * known how the pack distorts its map.
+	 */
 	private MapRegion region(PackShadowDirectives directives) {
 		int resolution = directives.getResolution();
 		double halfPlane = directives.getDistance();
 		float entityShare = directives.getEntityShadowDistanceMul();
-		if (entityShare < 0 || !(halfPlane * entityShare <= ENTITY_RANGE_BLOCKS)) {
+		if (packWarning != null || entityShare < 0 || !(halfPlane * entityShare <= ENTITY_RANGE_BLOCKS)) {
 			return MapRegion.whole(resolution);
 		}
 		return MapRegion.around(resolution, halfPlane, UNDISTORTED_BLOCKS,
@@ -482,6 +493,7 @@ public final class ShadowCacheModule extends Module {
 	private String pipelineProblem(ShadowRenderTargets targets, PackShadowDirectives directives,
 			ComputeProgram[] computes) {
 		pack = null;
+		packWarning = null;
 		if (targets == null || directives.isShadowEnabled() == OptionalBoolean.FALSE) {
 			return CacheMessages.NO_SHADOW_MAP;
 		}
@@ -490,6 +502,7 @@ public final class ShadowCacheModule extends Module {
 			return file.problem();
 		}
 		pack = file.pack();
+		packWarning = file.warning();
 		if (directives.getCullingState() != ShadowCullState.DEFAULT) {
 			return CacheMessages.OTHER_CULLING;
 		}
@@ -498,7 +511,8 @@ public final class ShadowCacheModule extends Module {
 				return CacheMessages.SHADOW_COMPUTE;
 			}
 		}
-		return null;
+		return packWarning == null ? null : Iris.getCurrentPack()
+				.map(current -> ShadowPrograms.problem(current.getProgramSet(Iris.getCurrentDimension()))).orElse(null);
 	}
 
 	/** Runs a step that returns its problem or null; switches the module off if there is one. */
