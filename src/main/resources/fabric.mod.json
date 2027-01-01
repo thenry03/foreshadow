@@ -3,7 +3,7 @@
   "id": "foreshadow",
   "version": "${version}",
   "name": "Foreshadow",
-  "description": "Faster shadows for Iris shaders. Currently supports Complementary Reimagined and Unbound r5.10.1, BSL v10.1.10 and Photon v1.4. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
+  "description": "Faster shadows for Iris shaders. Currently supports Complementary Reimagined, Complementary Unbound, BSL and Photon. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
   "authors": [
     "thenry03"
   ],

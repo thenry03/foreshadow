@@ -4,7 +4,7 @@
 
 # Foreshadow
 
-Faster shadows for Iris shaders. Currently supports Complementary Reimagined r5.10.1, Complementary Unbound r5.10.1, BSL v10.1.10 and Photon v1.4 (OpenGL only).
+Faster shadows for Iris shaders. Currently supports Complementary Reimagined, Complementary Unbound, BSL and Photon (OpenGL only).
 
 **Foreshadow** is a client-side Fabric mod for Minecraft Java Edition. This is an alpha, so expect bugs. Download the `.jar` from the [releases page](../../releases).
 
@@ -80,7 +80,7 @@ Each number comes from only 15 seconds, so small differences can be chance, abov
 | Java | 25 |
 | Graphics | OpenGL only |
 
-And one of these shaderpacks, as the original zip:
+And one of these shaderpacks, as the original zip. These are the tested versions; other versions usually work too, with a message in chat:
 
 | Shaderpack | Version |
 | :--- | :--- |
@@ -95,7 +95,7 @@ Foreshadow requires Sodium and doesn't replace it.
 
 1. Install Fabric Loader for Minecraft 26.3.
 2. Put Fabric API, Sodium, Iris and Foreshadow in the `mods` folder.
-3. Put the zip of a supported shaderpack in the `shaderpacks` folder. Don't unzip or edit it.
+3. Put the zip of a supported shaderpack in the `shaderpacks` folder. Don't unzip, edit or rename it.
 4. Start the game, select the shaderpack and leave it on its default profile, HIGH, or choose MEDIUM.
 5. Join a world and run `/foreshadow`. It should say that the cache is on.
 
@@ -111,7 +111,7 @@ The shadow cache is on by default. There are two ways to switch it on or off, an
 - The cache only works with the profiles HIGH and MEDIUM.
 - It stays off while the shaderpack's coloured lighting is on.
 - If a shader option that isn't known to be safe is changed, the cache turns off and a chat message names the option. It turns on again when the option is changed back.
-- Only the original zips of the versions listed above work. Other versions, other shaderpacks, edited copies and unpacked folders don't.
+- Versions not listed above work if they pass a safety check and keep their original file name, but their shadows haven't been tested. Other shaderpacks and unpacked folders don't work.
 - With other versions of Iris or Sodium, or with Vulkan, the cache stays off.
 - It also stays off when Distant Horizons, Voxy or Colorwheel is installed, because I haven't tried them together yet.
 - There is no gain in the Nether, because the supported shaderpacks have no shadow map there.
