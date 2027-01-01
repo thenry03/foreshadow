@@ -4,13 +4,13 @@
 
 # Foreshadow
 
-Faster shadows for Iris shaders. Currently supports Complementary Reimagined r5.10.1 (OpenGL only).
+Faster shadows for Iris shaders. Currently supports Complementary Reimagined r5.10.1, Complementary Unbound r5.10.1, BSL v10.1.10 and Photon v1.4 (OpenGL only).
 
 **Foreshadow** is a client-side Fabric mod for Minecraft Java Edition. This is an alpha, so expect bugs. Download the `.jar` from the [releases page](../../releases).
 
 **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 
-> **Keep Complementary Reimagined on its default profile, HIGH.** The shadow cache is off with any other profile.
+> **Keep the shaderpack on its default profile, HIGH, or choose MEDIUM.** The shadow cache is off with any other profile.
 
 ## What it does
 
@@ -77,9 +77,17 @@ Each number comes from only 15 seconds, so small differences can be chance, abov
 | [Fabric API](https://modrinth.com/mod/fabric-api) | 0.161.0 or newer |
 | [Sodium](https://modrinth.com/mod/sodium) | 0.9.3 or 0.9.4 |
 | [Iris](https://modrinth.com/mod/iris) | 1.12.3 |
-| Complementary Reimagined ([Modrinth](https://modrinth.com/shader/complementary-reimagined) or [CurseForge](https://www.curseforge.com/minecraft/shaders/complementary-reimagined)) | r5.10.1, original zip |
 | Java | 25 |
 | Graphics | OpenGL only |
+
+And one of these shaderpacks, as the original zip:
+
+| Shaderpack | Version |
+| :--- | :--- |
+| Complementary Reimagined ([Modrinth](https://modrinth.com/shader/complementary-reimagined) or [CurseForge](https://www.curseforge.com/minecraft/shaders/complementary-reimagined)) | r5.10.1 |
+| Complementary Unbound ([Modrinth](https://modrinth.com/shader/complementary-unbound)) | r5.10.1 |
+| BSL ([Modrinth](https://modrinth.com/shader/bsl-shaders)) | v10.1.10 |
+| Photon ([Modrinth](https://modrinth.com/shader/photon-shader)) | v1.4 |
 
 Foreshadow requires Sodium and doesn't replace it.
 
@@ -87,8 +95,8 @@ Foreshadow requires Sodium and doesn't replace it.
 
 1. Install Fabric Loader for Minecraft 26.3.
 2. Put Fabric API, Sodium, Iris and Foreshadow in the `mods` folder.
-3. Put the Complementary Reimagined r5.10.1 zip in the `shaderpacks` folder. Don't unzip or edit it.
-4. Start the game, select the shaderpack and leave it on its default profile, HIGH.
+3. Put the zip of a supported shaderpack in the `shaderpacks` folder. Don't unzip or edit it.
+4. Start the game, select the shaderpack and leave it on its default profile, HIGH, or choose MEDIUM.
 5. Join a world and run `/foreshadow`. It should say that the cache is on.
 
 ## Settings
@@ -100,16 +108,16 @@ The shadow cache is on by default. There are two ways to switch it on or off, an
 
 ## Compatibility and known limits
 
-- The cache only works with Complementary Reimagined's default profile, HIGH.
+- The cache only works with the profiles HIGH and MEDIUM.
+- It stays off while the shaderpack's coloured lighting is on.
 - If a shader option that isn't known to be safe is changed, the cache turns off and a chat message names the option. It turns on again when the option is changed back.
-- Only the original r5.10.1 zip works. Other versions, other shaderpacks, edited copies and unpacked folders don't.
+- Only the original zips of the versions listed above work. Other versions, other shaderpacks, edited copies and unpacked folders don't.
 - With other versions of Iris or Sodium, or with Vulkan, the cache stays off.
 - It also stays off when Distant Horizons, Voxy or Colorwheel is installed, because I haven't tried them together yet.
-- There is no gain in the Nether, because the shaderpack has no shadow map there.
-- If the cache is turned on at the title screen or just before turning shaders on, chat can say that it waits for a shader pack although it already works. `/foreshadow` shows the true status.
+- There is no gain in the Nether, because the supported shaderpacks have no shadow map there.
 - Shadows of waving plants, new chunks and blocks changed by someone else can be up to two frames late. When the player places or breaks a block, its shadow updates together with the block.
 
-**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4 was only tested on the laptop. During play testing, I didn't notice any visual difference between shadow caching on and off.
+**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4, Complementary Unbound, BSL and Photon were only tested on the laptop, and BSL and Photon only on HIGH. During play testing, I didn't notice any visual difference between shadow caching on and off.
 
 **Not tested yet:** AMD and Intel GPUs, Linux, macOS, multiplayer servers and long sessions. I used an earlier version with many other mods, but I haven't tested this release with them. Reports about any of these are welcome.
 
@@ -119,10 +127,10 @@ The shadow cache is on by default. There are two ways to switch it on or off, an
 Not pixel for pixel. The shadows of waving plants can be up to two frames old, for example. I haven't noticed a difference while playing, but I'd like to know if someone does.
 
 **Why is the cache off?**
-Run `/foreshadow` to see the reason. The most likely one is that the shaderpack isn't on its HIGH profile. It can also be a changed shader option, a different shaderpack file, a different version of Iris or Sodium, Vulkan, an incompatible mod, or being in the Nether.
+Run `/foreshadow` to see the reason. The most likely one is that the shaderpack isn't on HIGH or MEDIUM. It can also be coloured lighting, another changed shader option, a different shaderpack file, a different version of Iris or Sodium, Vulkan, an incompatible mod, or being in the Nether.
 
 **Does it work with other shaderpacks?**
-Not yet. They can be used with Foreshadow installed, but the cache stays off.
+It works with Complementary Reimagined, Complementary Unbound, BSL and Photon. Others can be used with Foreshadow installed, but the cache stays off.
 
 **Does it work on AMD, Intel, Linux or macOS?**
 I don't know yet. I've only tested it on Windows 11 with NVIDIA graphics cards.
@@ -135,7 +143,7 @@ Not in this version. Minecraft 26.4 uses Vulkan by default, and Foreshadow only 
 
 ## Coming next
 
-This feature is planned and is not in 0.1.1-alpha.
+This feature is planned and is not in 0.3.0-alpha.
 
 **Camera reprojection (experimental):** a form of frame generation. It creates extra frames between the real ones by adapting the last frame to the current camera view, so camera movement should feel smoother. Mobs, water and animations still update at the real frame rate.
 
@@ -161,6 +169,6 @@ Foreshadow is licensed under [LGPL-3.0-only](LICENSE), which builds on the [GPL-
 
 ## Credits
 
-Thanks to the people behind Complementary Reimagined, Iris, Sodium and Fabric. Foreshadow wouldn't exist without their work.
+Thanks to the people behind Complementary, BSL, Photon, Iris, Sodium and Fabric. Foreshadow wouldn't exist without their work.
 
-Foreshadow is an independent project. It is not affiliated with or endorsed by the authors of Complementary, Iris or Sodium.
+Foreshadow is an independent project. It is not affiliated with or endorsed by the authors of Complementary, BSL, Photon, Iris or Sodium.
