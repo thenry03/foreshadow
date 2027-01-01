@@ -2,6 +2,29 @@
 
 This file lists the notable changes in each version of Foreshadow.
 
+## [0.4.1-alpha] - not released yet
+
+For Minecraft 26.4.1. With Minecraft 26.3, stay on 0.4.0-alpha.
+
+### Added
+
+- Support for Minecraft 26.4.1, with Iris 1.12.5 and Sodium 0.9.4
+- When the game uses Vulkan, the chat message now says how to switch to OpenGL
+
+### Changed
+
+- It now needs Fabric Loader 0.20.0 and Fabric API 0.170.1, or newer versions of them
+
+### Removed
+
+- Support for Minecraft 26.3, Iris 1.12.3 and Sodium 0.9.3
+
+### Known limits
+
+- Minecraft 26.4 uses Vulkan by default, and updating the game from 26.3 resets this setting, even if OpenGL was chosen before. The shadow cache only works after choosing "Prefer OpenGL" and restarting the game.
+- On Minecraft 26.4.1, only Complementary Unbound has been tried in the game, on HIGH
+- Photon's Modrinth page doesn't list Minecraft 26.4 yet, and Photon hasn't been tried with it
+
 ## [0.4.0-alpha] - 2027-01-01
 
 ### Added
