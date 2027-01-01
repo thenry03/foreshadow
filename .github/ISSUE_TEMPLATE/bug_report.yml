@@ -7,7 +7,7 @@ body:
       value: |
         Thanks for testing an alpha. Please report one problem per issue.
 
-        **Is the shadow cache off?** That is expected with any profile of Complementary Reimagined or Unbound except HIGH and MEDIUM, with some changed shader options, with any other shaderpack file, with other versions of Iris or Sodium, with Vulkan, next to Distant Horizons, Voxy or Colorwheel, and in the Nether.
+        **Is the shadow cache off?** That is expected with any profile except HIGH and MEDIUM, with coloured lighting, with some changed shader options, with any shaderpack file other than Complementary Reimagined r5.10.1, Complementary Unbound r5.10.1, BSL v10.1.10 and Photon v1.4, with other versions of Iris or Sodium, with Vulkan, next to Distant Horizons, Voxy or Colorwheel, and in the Nether.
 
         **Before you paste a log, remove personal data.** Logs can contain your computer user name (in paths such as `C:\Users\name`), your Minecraft name, server addresses and chat messages. Everything you post here is public.
 

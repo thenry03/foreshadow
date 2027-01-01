@@ -24,15 +24,18 @@ Foreshadow doesn't change or include any shader files. If something isn't suppor
 
 ## Performance
 
-**Measured on exactly one device, with one run per case.** Each cell shows average fps / 1% low. "FS" is Foreshadow, and the last column compares "FS, cache on" with "No mod".
+**Measured on exactly one device, with one run per shaderpack.** Each cell shows average fps / 1% low, with every shaderpack on its profile HIGH. The last column compares "Cache on" with "Cache off".
 
-| | No mod | FS, cache off | FS, cache on | Results |
-| :--- | :--- | :--- | :--- | :--- |
-| **Route, noon** | 112.4 / 68.9 | 112.5 / 70.0 | 124.7 / 72.6 | +11% / +5% |
-| **Route, low sun** | 108.3 / 67.0 | 108.2 / 67.1 | 122.9 / 69.6 | +13% / +4% |
-| **Jungle, noon** | 83.3 / 64.4 | 83.0 / 65.2 | 95.2 / 70.5 | +14% / +9% |
-| **Jungle, low sun (best case)** | 63.4 / 50.7 | 63.2 / 52.8 | 84.1 / 56.9 | +33% / +12% |
-| **New chunks, noon** | 86.5 / 51.8 | 86.8 / 50.5 | 93.8 / 56.5 | +8% / +9% |
+| | Cache off | Cache on | Results |
+| :--- | :--- | :--- | :--- |
+| **BSL, noon** | 108.5 / 86.4 | 126.8 / 86.3 | +17% / 0% |
+| **BSL, low sun** | 108.1 / 87.8 | 126.5 / 87.9 | +17% / 0% |
+| **Complementary Unbound, noon** | 116.6 / 92.0 | 130.0 / 90.4 | +12% / -2% |
+| **Complementary Unbound, low sun** | 114.1 / 88.5 | 128.6 / 90.7 | +13% / +2% |
+| **Complementary Reimagined, noon** | 118.2 / 91.2 | 129.6 / 89.7 | +10% / -2% |
+| **Complementary Reimagined, low sun** | 115.6 / 92.0 | 130.4 / 95.1 | +13% / +3% |
+| **Photon, noon** | 125.7 / 97.6 | 130.6 / 96.1 | +4% / -2% |
+| **Photon, low sun** | 123.7 / 97.3 | 130.5 / 99.2 | +5% / +2% |
 
 Results may vary. They depend on the computer, the settings and the location in the world. The slowest frames improve the least, because a frame that draws a new shadow map costs as much as before.
 
@@ -51,19 +54,19 @@ Results may vary. They depend on the computer, the settings and the location in 
 
 #### Game settings
 
-Minecraft 26.3, Iris 1.12.3, Sodium 0.9.3 and Complementary Reimagined r5.10.1 on its default profile (HIGH). 1920x1200 fullscreen, render distance 32, simulation distance 12.
+Minecraft 26.3, Iris 1.12.3 and Sodium 0.9.4, with BSL v10.1.10, Complementary Unbound r5.10.1, Complementary Reimagined r5.10.1 and Photon v1.4, each on its default profile (HIGH). 1920x1200 fullscreen, render distance 32, simulation distance 12.
 
 #### Method
 
-A small benchmark mod flew the same recorded 3-minute route each time, with the sun frozen. The jungle was measured separately. "No mod" means that Foreshadow was removed.
+A small benchmark mod flew the same recorded 7.5 seconds eight times in one start of the game, with the sun frozen: four times at noon and four times with low sun. Each time, the cache was on, off, off and on again, so that a steady change during the run cancels out. I chose this piece because its gain was the closest to that of a longer route in earlier benchmarks with Complementary.
 
 #### FPS limit
 
-The driver limited the game to 162 fps. With the cache on, over half the frames in the forest reached that limit, so the gain there may be larger.
+There was no fps limit.
 
 #### Accuracy
 
-"No mod" and "cache off" should be equal. On the route, they differed by 0.1% in average fps and by up to 1.6% in the 1% low, so the gains in 1% low are less certain.
+Each number comes from only 15 seconds, so small differences can be chance, above all in the 1% low. In an earlier benchmark, the game without Foreshadow and with the cache off differed by 0.1% in average fps.
 
 ## Requirements
 
