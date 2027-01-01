@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.function.Supplier;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -42,8 +41,8 @@ import foreshadow.ChatNotices;
 import foreshadow.Foreshadow;
 import foreshadow.audit.Hook;
 import foreshadow.audit.HookCatalog;
-import foreshadow.check.ShaderOptions;
 import foreshadow.check.ShaderPackFile;
+import foreshadow.check.SupportedPack;
 import foreshadow.mixin.ShadowCacheRenderPassAccessor;
 import foreshadow.module.Module;
 import foreshadow.module.shadowcache.Decision.Mode;
@@ -60,7 +59,7 @@ import foreshadow.module.shadowcache.Decision.Reason;
  * Sodium's own terrain setup runs in every frame, because it also advances its buffers and builds chunks that only the
  * shadow pass sees.
  *
- * <p>It works only with the one pack it was made for: what may be reused depends on what its shadow programs do. With
+ * <p>It works only with the packs it was made for: what may be reused depends on what its shadow programs do. With
  * any other pack, dimension or shadow setting Iris draws every map as always. Render thread.
  */
 public final class ShadowCacheModule extends Module {
@@ -80,8 +79,6 @@ public final class ShadowCacheModule extends Module {
 	/** The pack draws the shadows of entities up to this distance; around the camera its map is not distorted. */
 	private static final double ENTITY_RANGE_BLOCKS = 26;
 	private static final double UNDISTORTED_BLOCKS = 25.6;
-	private static final String NO_SHADOW_MAP = "The shader pack has no shadow map in this dimension.";
-	private static final String UNUSUAL_SHADOWS = "The shader pack draws its shadows in an unusual way.";
 	private static final int MAX_EDITS = 1024;
 	/** Iris rounds its shadow distance down to whole chunks, and the camera moves while a map is reused. */
 	private static final int REACH_MARGIN_CHUNKS = 2;
@@ -95,17 +92,16 @@ public final class ShadowCacheModule extends Module {
 	private final long[] modeCounts = new long[Mode.values().length];
 	private final long[] reasonCounts = new long[Reason.values().length];
 
+	private final CacheMessages messages = new CacheMessages(NAME, ChatNotices.INSTANCE::tell, ChatNotices.INSTANCE::warn,
+			this::log);
+
 	private ReusePolicy policy = new ReusePolicy(LIMITS);
 	private Decision decision = OFF;
 	private Object checkedPipeline;
 	/** Why this shader pipeline is never reused, or null. */
 	private String pipelineProblem;
-	/** Why this frame is not reused, as a sentence for the player, or null. */
-	private String unsupported;
-	/** The problem the chat told the player last, or null if the cache works as far as they know. */
-	private String toldProblem;
-	/** The player switched the cache on, and the next frame shows whether it works. */
-	private boolean answerDue;
+	/** The shader pack of this pipeline, or null if the cache does not know it. */
+	private SupportedPack pack;
 	private boolean wideFrustumUsed;
 	private boolean copied;
 	private Object savedManager;
@@ -346,16 +342,10 @@ public final class ShadowCacheModule extends Module {
 
 	@Override
 	public void onSwitched(boolean on) {
-		answerDue = false;
-		toldProblem = null;
-		if (!on) {
-			ChatNotices.INSTANCE.tell(NAME + " is off.");
-		} else if (failureReason() != null) {
-			ChatNotices.INSTANCE.tell(NAME + " is off until you restart the game. " + failureReason());
-		} else if (!IrisApi.getInstance().isShaderPackInUse()) {
-			ChatNotices.INSTANCE.tell(NAME + " is on and waits for a shader pack.");
-		} else {
-			answerDue = true;
+		messages.onSwitched(on, failureReason());
+		if (!IrisApi.getInstance().isShaderPackInUse()) {
+			// the player may choose a pack before the chat is seen
+			ChatNotices.INSTANCE.tellWhenShown(() -> messages.waiting(IrisApi.getInstance().isShaderPackInUse()));
 		}
 	}
 
@@ -370,8 +360,8 @@ public final class ShadowCacheModule extends Module {
 		if (!IrisApi.getInstance().isShaderPackInUse()) {
 			return NAME + ": waiting for a shader pack";
 		}
-		if (unsupported != null) {
-			return NAME + ": off. " + unsupported;
+		if (messages.problem() != null) {
+			return NAME + ": off. " + messages.problem();
 		}
 		long frames = Arrays.stream(modeCounts).sum();
 		return frames == 0 ? NAME + ": on" : String.format(Locale.ROOT, "%s: on, %d %% of the shadow maps reused", NAME,
@@ -414,7 +404,8 @@ public final class ShadowCacheModule extends Module {
 		decision = OFF;
 		checkedPipeline = null;
 		pipelineProblem = null;
-		unsupported = null;
+		pack = null;
+		messages.forgetProblem();
 		savedManager = null;
 		editedSections.clear();
 		if (RenderSystem.isOnRenderThread()) {
@@ -454,50 +445,26 @@ public final class ShadowCacheModule extends Module {
 			pipelineProblem = pipelineProblem(targets, directives, computes);
 			region = region(directives);
 		}
-		String problemNow = problemNow();
-		// a changed option is usually what makes the shadows unusual, and its name helps the player more
-		boolean optionExplains = problemNow != null && UNUSUAL_SHADOWS.equals(pipelineProblem);
-		announce(pipelineProblem != null && !optionExplains ? pipelineProblem : problemNow);
-		if (unsupported != null) {
+		messages.onFrame(CacheMessages.reason(pipelineProblem, problemNow()));
+		if (messages.problem() != null) {
 			return Reason.UNSUPPORTED;
 		}
 		return targets.isFullClearRequired() ? Reason.FULL_CLEAR : null;
 	}
 
-	/**
-	 * Tells the player when the cache stops working and when it works again. The same problem is told once, also after
-	 * joining another world. The player's own switch always gets an answer.
-	 */
-	private void announce(String problem) {
-		if (answerDue) {
-			answerDue = false;
-			unsupported = problem;
-			toldProblem = problem;
-			ChatNotices.INSTANCE.tell(NAME + (problem == null ? " is on." : " is off. " + problem));
-			return;
-		}
-		if (Objects.equals(problem, unsupported)) {
-			return;
-		}
-		unsupported = problem;
-		if (problem == null && toldProblem != null) {
-			ChatNotices.INSTANCE.tell(NAME + " is on again.");
-			toldProblem = null;
-		} else if (problem == null || problem.equals(NO_SHADOW_MAP) || problem.equals(toldProblem)) {
-			LOGGER.info(Foreshadow.LOG_PREFIX + "{}: {}", NAME, problem == null ? "on, " + region : problem);
-		} else {
-			ChatNotices.INSTANCE.warn(NAME + " is off. " + problem);
-			toldProblem = problem;
-		}
+	/** What the player is not told in chat. */
+	private void log(String problem) {
+		LOGGER.info(Foreshadow.LOG_PREFIX + "{}: {}", NAME, problem == null ? "on, " + region : problem);
 	}
 
 	/** What can change without a new shader pipeline: some shader options, and mods that draw shadows through Iris. */
-	private static String problemNow() {
+	private String problemNow() {
 		if (!ShadowRenderCallbacks.isEmpty()) {
 			return "Another mod draws its own shadows through Iris.";
 		}
-		return Iris.getCurrentPack().map(pack -> ShaderOptions.problem(pack.getShaderPackOptions().getOptionValues()))
-				.orElse(null);
+		// an unknown pack is a problem of the pipeline already
+		return pack == null ? null : Iris.getCurrentPack()
+				.map(current -> pack.options().problem(current.getShaderPackOptions().getOptionValues())).orElse(null);
 	}
 
 	/** The part of the map that changes in every frame; all of it if the pack draws entities farther out. */
@@ -512,21 +479,23 @@ public final class ShadowCacheModule extends Module {
 				MapRegion.cylinderRadius(ENTITY_RANGE_BLOCKS), directives.getIntervalSize(), LIMITS.pullBackBlocks());
 	}
 
-	private static String pipelineProblem(ShadowRenderTargets targets, PackShadowDirectives directives,
+	private String pipelineProblem(ShadowRenderTargets targets, PackShadowDirectives directives,
 			ComputeProgram[] computes) {
+		pack = null;
 		if (targets == null || directives.isShadowEnabled() == OptionalBoolean.FALSE) {
-			return NO_SHADOW_MAP;
+			return CacheMessages.NO_SHADOW_MAP;
 		}
-		String otherPack = ShaderPackFile.problem(Iris.getShaderpacksDirectory(), Iris.getCurrentPackName());
-		if (otherPack != null) {
-			return otherPack;
+		ShaderPackFile file = ShaderPackFile.read(Iris.getShaderpacksDirectory(), Iris.getCurrentPackName());
+		if (file.problem() != null) {
+			return file.problem();
 		}
+		pack = file.pack();
 		if (directives.getCullingState() != ShadowCullState.DEFAULT) {
-			return UNUSUAL_SHADOWS;
+			return CacheMessages.OTHER_CULLING;
 		}
 		for (ComputeProgram compute : computes) {
 			if (compute != null) {
-				return UNUSUAL_SHADOWS;
+				return CacheMessages.SHADOW_COMPUTE;
 			}
 		}
 		return null;
