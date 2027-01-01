@@ -27,7 +27,7 @@ public final class ShaderOptions {
 
 	/**
 	 * @param safe the options that may have any value.
-	 * @param safeValues for other options, the values that work besides the default.
+	 * @param safeValues for other options, the values that work besides the default, "true" or "false" for a switch.
 	 * @param low the shadow settings of the profile LOW, which is not supported.
 	 */
 	ShaderOptions(Set<String> safe, Map<String, Set<String>> safeValues, Map<String, String> low) {
@@ -69,7 +69,8 @@ public final class ShaderOptions {
 
 	String problem(Map<String, Boolean> switches, Map<String, String> settings,
 			Function<String, Boolean> defaultSwitch, Function<String, String> defaultSetting) {
-		if (settings.entrySet().containsAll(low.entrySet())) {
+		if (low.entrySet().stream().allMatch(entry -> entry.getValue().equals(settings.get(entry.getKey()))
+				|| entry.getValue().equals(String.valueOf(switches.get(entry.getKey()))))) {
 			return "The shader profile LOW isn't supported. Choose HIGH or MEDIUM to use the cache.";
 		}
 		String first = null;
@@ -96,7 +97,7 @@ public final class ShaderOptions {
 	private <T> boolean unsafe(Map.Entry<String, T> entry, Function<String, T> defaults) {
 		String name = entry.getKey();
 		return !safe.contains(name) && !entry.getValue().equals(defaults.apply(name))
-				&& !safeValues.getOrDefault(name, Set.of()).contains(entry.getValue());
+				&& !safeValues.getOrDefault(name, Set.of()).contains(entry.getValue().toString());
 	}
 
 	/** Always the same name for the same options, whatever the order of the map. */

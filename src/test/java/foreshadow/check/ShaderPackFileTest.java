@@ -58,10 +58,13 @@ class ShaderPackFileTest {
 	}
 
 	@Test
-	void reimaginedAndUnboundAreSupportedEachWithItsOwnFile() {
-		assertEquals(List.of(SupportedPack.REIMAGINED, SupportedPack.UNBOUND), SupportedPack.ALL);
+	void everySupportedPackHasItsOwnFile() {
+		assertEquals(List.of(SupportedPack.REIMAGINED, SupportedPack.UNBOUND, SupportedPack.BSL, SupportedPack.PHOTON),
+				SupportedPack.ALL);
 		assertEquals("f40440916515ce17ce51f86a974b3fcbf40b29a776138ab2d31d3a2a6cc5a928", SupportedPack.REIMAGINED.sha256());
 		assertEquals("1e0f191d15966f70f5369217a61230b2d6b13975921503ff6dd1cd9f7d2759c4", SupportedPack.UNBOUND.sha256());
+		assertEquals("4a4d282e0adbabc5d4eb6dfabc53c035ddbbf237e1f27fa784d840cb4a8923a9", SupportedPack.BSL.sha256());
+		assertEquals("da0929b38f5fd99befaaa8cd141cbf60e1fad05b92d916d0eeeee7c79f86c0fd", SupportedPack.PHOTON.sha256());
 		assertNotSame(SupportedPack.REIMAGINED.options(), SupportedPack.UNBOUND.options());
 	}
 }
