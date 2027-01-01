@@ -22,6 +22,8 @@ public final class HookCatalog {
 	private static final String SHADOW_CACHE_SECTION_MANAGER = MIXIN_PACKAGE + "ShadowCacheSectionManagerMixin";
 	private static final String VULKAN = "com.mojang.renderpearl.backend.vulkan.";
 	private static final String FRAME_GEN_SURFACE = MIXIN_PACKAGE + "FrameGenSurfaceMixin";
+	private static final String FRAME_GEN_GL_SURFACE = MIXIN_PACKAGE + "FrameGenGlSurfaceMixin";
+	private static final String GL_SURFACE = "com.mojang.renderpearl.backend.opengl.GlSurface";
 	private static final String SHADOW_PASS_DESCRIPTOR = "(Lnet/irisshaders/iris/mixin/LevelRendererAccessor;"
 			+ "Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Z)V";
 
@@ -145,10 +147,37 @@ public final class HookCatalog {
 			VULKAN + "VulkanGpuSurface", "close",
 			"()V",
 			"foreshadow$frameGenClose", Expectation.SOMETIMES);
+	/** Frame generation: with OpenGL, who has the window for the next frame. */
+	public static final Hook FRAME_GEN_GL_ACQUIRE = new Hook("frameGen.glAcquire", FRAME_GEN_GL_SURFACE,
+			GL_SURFACE, "acquireNextTexture",
+			"()V",
+			"foreshadow$frameGenGlAcquire", Expectation.SOMETIMES);
+	/** Frame generation: with OpenGL, the finished frame. */
+	public static final Hook FRAME_GEN_GL_BLIT = new Hook("frameGen.glBlit", FRAME_GEN_GL_SURFACE,
+			GL_SURFACE, "blitFromTexture",
+			"(Lcom/mojang/renderpearl/backend/api/CommandEncoderBackend;"
+					+ "Lcom/mojang/renderpearl/api/textures/GpuTextureView;)V",
+			"foreshadow$frameGenGlBlit", Expectation.SOMETIMES);
+	/** Frame generation: with OpenGL, and when it has been sent to the GPU. */
+	public static final Hook FRAME_GEN_GL_PRESENT = new Hook("frameGen.glPresent", FRAME_GEN_GL_SURFACE,
+			GL_SURFACE, "present",
+			"()V",
+			"foreshadow$frameGenGlPresent", Expectation.SOMETIMES);
+	/** Frame generation: with OpenGL, the size of the window changes. */
+	public static final Hook FRAME_GEN_GL_CONFIGURE = new Hook("frameGen.glConfigure", FRAME_GEN_GL_SURFACE,
+			GL_SURFACE, "configure",
+			"(Lcom/mojang/renderpearl/api/device/GpuSurface$Configuration;)V",
+			"foreshadow$frameGenGlConfigure", Expectation.SOMETIMES);
+	/** Frame generation: with OpenGL, the window is closed. */
+	public static final Hook FRAME_GEN_GL_CLOSE = new Hook("frameGen.glClose", FRAME_GEN_GL_SURFACE,
+			GL_SURFACE, "close",
+			"()V",
+			"foreshadow$frameGenGlClose", Expectation.SOMETIMES);
 
 	/** Every hook of the frame generation module. */
 	public static final List<Hook> FRAME_GEN = List.of(FRAME_GEN_QUEUE, FRAME_GEN_PRIORITY, FRAME_GEN_ACQUIRE,
-			FRAME_GEN_BLIT, FRAME_GEN_PRESENT, FRAME_GEN_CONFIGURE, FRAME_GEN_CLOSE);
+			FRAME_GEN_BLIT, FRAME_GEN_PRESENT, FRAME_GEN_CONFIGURE, FRAME_GEN_CLOSE, FRAME_GEN_GL_ACQUIRE,
+			FRAME_GEN_GL_BLIT, FRAME_GEN_GL_PRESENT, FRAME_GEN_GL_CONFIGURE, FRAME_GEN_GL_CLOSE);
 
 	public static final List<Hook> ALL = all();
 

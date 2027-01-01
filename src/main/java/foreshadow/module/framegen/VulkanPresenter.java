@@ -4,6 +4,8 @@ import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 import java.util.concurrent.TimeUnit;
 
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.backend.api.CommandEncoderBackend;
 import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanCommandPool;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
@@ -29,27 +31,20 @@ import org.lwjgl.vulkan.VkPresentInfoKHR;
 import org.lwjgl.vulkan.VkSemaphoreCreateInfo;
 import org.lwjgl.vulkan.VkSemaphoreTypeCreateInfo;
 import org.lwjgl.vulkan.VkSemaphoreWaitInfo;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import foreshadow.Foreshadow;
+import foreshadow.mixin.FrameGenCommandEncoderAccessor;
 
 /**
- * Shows the newest finished frame at every slot of a {@link SlotClock}, from a thread and a Vulkan queue of its own.
- * While it lives, only it touches the images of the window: the render thread copies its frames and hands them over. The
- * copies look as the window needs them, because a compute queue can only move pixels, not turn or convert them.
+ * The presenter thread with Vulkan: a compute queue of its own. The copies look as the window needs them, because such a
+ * queue can only move pixels, not turn or convert them.
  *
- * <p>The game counts its submissions in a timeline semaphore, which says when a copy is drawn. This class has one of its
- * own, which says when a copy is free again.
+ * <p>Its marks are counts: the game counts its submissions in a timeline semaphore, and this class its presents in
+ * another one.
  */
-final class VulkanPresenter {
-	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
+final class VulkanPresenter extends Presenter {
 	/** Presents the GPU may still be working on: one more than the window has images. */
 	private static final int IN_FLIGHT = 4;
 	private static final long TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(1);
-	private static final long ROOM_TIMEOUT_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
-	/** The end of a wait is spent watching the clock: a timer returns late. */
-	private static final long SPIN_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 	private static final long TRANSFER = VK13.VK_PIPELINE_STAGE_2_TRANSFER_BIT;
 	private static final long ALL_COMMANDS = VK13.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
 
@@ -58,26 +53,13 @@ final class VulkanPresenter {
 	private final VulkanQueue queue;
 	private final long gameCount;
 	private final long presentCount;
-	private final long slotNanos;
 	private final VulkanCommandPool[] pools = new VulkanCommandPool[IN_FLIGHT];
 	private final long[] acquired = new long[IN_FLIGHT];
-	private final FrameHandover handover = new FrameHandover();
-	private final Thread thread = new Thread(this::run, "foreshadow-presenter");
 
 	private final long[] copies = new long[FrameHandover.COPIES];
 	private final long[] copyMemory = new long[FrameHandover.COPIES];
-
-	// Render thread
-	private FrameHandover.Copy writing;
-	private long frames;
-	private long framesWithoutCopy;
-
-	private volatile boolean stopping;
-	private volatile boolean outdated;
-	private volatile String failure;
-	// Presenter thread; read by others only after its end
+	/** Presenter thread. */
 	private long presents;
-	private long longestGapNanos;
 
 	/**
 	 * Render thread, while no image of the window is taken.
@@ -85,10 +67,10 @@ final class VulkanPresenter {
 	 * @param gameCount the timeline semaphore in which the game counts its submissions.
 	 */
 	VulkanPresenter(VulkanDevice device, WindowImages window, ExtraQueue extra, long gameCount, long slotNanos) {
+		super(slotNanos);
 		this.device = device;
 		this.window = window;
 		this.gameCount = gameCount;
-		this.slotNanos = slotNanos;
 		queue = new VulkanQueue(device, extra.family(), extra.index());
 		presentCount = createSemaphore(true);
 		for (int i = 0; i < IN_FLIGHT; i++) {
@@ -98,39 +80,17 @@ final class VulkanPresenter {
 		for (int i = 0; i < copies.length; i++) {
 			createCopy(i, device.graphicsQueue().queueFamilyIndex(), extra.family());
 		}
-		thread.setDaemon(true);
-		// as the game's render thread: a late wake-up is a late frame
-		thread.setPriority(Thread.MAX_PRIORITY);
-		thread.start();
 	}
 
 	// Render thread
 
-	/** What went wrong, or null. */
-	String failure() {
-		return failure;
-	}
-
-	/** Whether the window needs new images, because its size has changed for example. */
-	boolean outdated() {
-		return outdated;
-	}
-
-	/**
-	 * In place of the game's copy into the window.
-	 *
-	 * @param submission the number of the submission the game is filling now.
-	 */
-	void copyFrame(VulkanCommandEncoder encoder, VulkanGpuTexture frame, long submission) {
-		frames++;
-		writing = handover.beginWrite(value -> reached(presentCount, value));
-		if (writing == null) {
-			framesWithoutCopy++;
-			return;
-		}
+	@Override
+	protected void copy(CommandEncoderBackend backend, GpuTexture texture, FrameHandover.Copy into) {
+		VulkanCommandEncoder encoder = (VulkanCommandEncoder) backend;
+		VulkanGpuTexture frame = (VulkanGpuTexture) texture;
 		VkCommandBuffer commands = encoder.allocateAndBeginTransientCommandBuffer();
 		try (MemoryStack stack = MemoryStack.stackPush()) {
-			long copy = copies[writing.index];
+			long copy = copies[into.index];
 			layout(stack, commands, copy, VK12.VK_IMAGE_LAYOUT_UNDEFINED, VK12.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
 					VK13.VK_ACCESS_2_TRANSFER_WRITE_BIT);
 			int width = Math.min(window.width(), frame.getWidth(0));
@@ -151,30 +111,12 @@ final class VulkanPresenter {
 			check(VK12.vkEndCommandBuffer(commands));
 		}
 		encoder.execute(commands);
-		writing.drawn = submission;
+		// the submission the game is filling now
+		into.drawn = ((FrameGenCommandEncoderAccessor) encoder).foreshadow$currentSubmitIndex();
 	}
 
-	/** In place of the game's present, after its submission. */
-	void handOver() {
-		if (writing == null) {
-			return;
-		}
-		writing = null;
-		handover.handOver();
-		if (!handover.awaitRoom(value -> reached(gameCount, value), () -> failure == null && !outdated,
-				ROOM_TIMEOUT_NANOS)) {
-			fail("no frame was shown for " + TimeUnit.NANOSECONDS.toMillis(ROOM_TIMEOUT_NANOS) + " ms");
-		}
-	}
-
-	/** Ends the thread and gives the window back to the game. */
-	void stop() {
-		stopping = true;
-		try {
-			thread.join();
-		} catch (InterruptedException exception) {
-			Thread.currentThread().interrupt();
-		}
+	@Override
+	protected void free() {
 		queue.waitIdle();
 		for (int i = 0; i < IN_FLIGHT; i++) {
 			pools[i].destroy();
@@ -189,46 +131,18 @@ final class VulkanPresenter {
 		}
 	}
 
-	/** After {@link #stop()}. */
-	String counts() {
-		return frames + " frames drawn, " + presents + " shown, " + handover.skipped() + " skipped, "
-				+ framesWithoutCopy + " without a copy, longest gap " + longestGapNanos / 1000 + " us";
-	}
-
 	// Presenter thread
 
-	private void run() {
-		SlotClock clock = new SlotClock(slotNanos);
-		long last = 0;
-		try (PreciseSleep sleeper = new PreciseSleep()) {
-			while (!stopping && !outdated && failure == null) {
-				long slot = clock.next(System.nanoTime());
-				sleeper.sleep(slot - System.nanoTime() - SPIN_NANOS);
-				while (System.nanoTime() < slot) {
-					Thread.onSpinWait();
-				}
-				FrameHandover.Copy copy = handover.takeNewest(value -> reached(gameCount, value));
-				try {
-					if (copy != null && present(copy)) {
-						long now = System.nanoTime();
-						longestGapNanos = last == 0 ? 0 : Math.max(longestGapNanos, now - last);
-						last = now;
-					}
-				} finally {
-					handover.release();
-				}
-			}
-		} catch (RuntimeException | LinkageError exception) {
-			LOGGER.error(Foreshadow.LOG_PREFIX + "the presenter thread stopped", exception);
-			fail(exception.toString());
-		}
+	@Override
+	protected void attach() {
 	}
 
-	private void fail(String problem) {
-		failure = problem;
+	@Override
+	protected void detach() {
 	}
 
-	private boolean present(FrameHandover.Copy copy) {
+	@Override
+	protected boolean present(FrameHandover.Copy copy) {
 		long number = presents + 1;
 		int turn = (int) (number % IN_FLIGHT);
 		if (number > IN_FLIGHT) {
@@ -264,12 +178,12 @@ final class VulkanPresenter {
 	/** Whether the window's images can still be used after this result. */
 	private boolean usable(int result, String action) {
 		if (result == KHRSwapchain.VK_ERROR_OUT_OF_DATE_KHR) {
-			outdated = true;
+			outdate();
 			return false;
 		}
 		if (result == KHRSwapchain.VK_SUBOPTIMAL_KHR) {
 			// this frame can still be shown; then the game makes new images
-			outdated = true;
+			outdate();
 			return true;
 		}
 		if (result != VK12.VK_SUCCESS) {
@@ -317,7 +231,17 @@ final class VulkanPresenter {
 		}
 	}
 
-	// Both threads
+	// Either thread
+
+	@Override
+	protected boolean isDrawn(long mark) {
+		return reached(gameCount, mark);
+	}
+
+	@Override
+	protected boolean isShown(long mark) {
+		return reached(presentCount, mark);
+	}
 
 	private boolean reached(long semaphore, long number) {
 		try (MemoryStack stack = MemoryStack.stackPush()) {

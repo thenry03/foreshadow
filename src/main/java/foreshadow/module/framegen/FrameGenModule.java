@@ -3,11 +3,11 @@ package foreshadow.module.framegen;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.file.Files;
-import java.util.function.Supplier;
+import java.util.function.LongFunction;
 
-import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.backend.api.CommandEncoderBackend;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
-import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.backend.vulkan.VulkanPhysicalDevice;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.IntIntPair;
@@ -28,9 +28,9 @@ import foreshadow.module.Module;
 import foreshadow.module.shadowcache.ShadowCacheModule;
 
 /**
- * Experiment, not a feature yet: with Vulkan, shows the last frame again between the real ones, to see how evenly that
- * can be done and what it costs. In a world it follows the switch of the shadow cache, so that the benchmark can turn it
- * on and off, and the log has the counts. Only if the file {@value #SWITCH_FILE} is in the config folder.
+ * Experiment, not a feature yet: shows the last frame again between the real ones, to see how evenly that can be done and
+ * what it costs. In a world it follows the switch of the shadow cache, so that the benchmark can turn it on and off, and
+ * the log has the counts. Only if the file {@value #SWITCH_FILE} is in the config folder.
  */
 public final class FrameGenModule extends Module {
 	public static final String ID = "frameGen";
@@ -42,7 +42,7 @@ public final class FrameGenModule extends Module {
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 
 	private ExtraQueue queue;
-	private VulkanPresenter presenter;
+	private Presenter presenter;
 	private long presenterStart;
 
 	private FrameGenModule() {
@@ -86,35 +86,51 @@ public final class FrameGenModule extends Module {
 	}
 
 	/**
-	 * The game is about to take an image of the window for its next frame.
+	 * The game is about to begin its next frame: decides who shows it.
 	 *
-	 * @param gameCount the timeline semaphore in which the game counts its submissions.
-	 * @return whether it must not, because the presenter thread has the window.
+	 * @param create makes the presenter, given the time from one slot to the next.
+	 * @return whether the presenter thread has the window.
 	 */
-	public boolean onAcquire(VulkanDevice device, Supplier<WindowImages> window, long gameCount) {
+	public boolean onAcquire(LongFunction<Presenter> create) {
 		String problem = presenter == null ? null : presenter.failure();
 		if (problem != null) {
 			failSelf(problem, true);
 		}
-		boolean wanted = active() && problem == null && Minecraft.getInstance().level != null
-				&& ShadowCacheModule.INSTANCE.enabled();
+		boolean wanted = active() && Minecraft.getInstance().level != null && ShadowCacheModule.INSTANCE.enabled();
 		if (presenter != null && (!wanted || presenter.outdated())) {
 			giveBack();
 			return false;
 		}
 		if (wanted && presenter == null) {
-			if (queue == null) {
-				failSelf("This graphics card has no free compute queue.", true);
+			try {
+				presenter = create.apply(SlotClock.slotNanos(hertz()));
+			} catch (IllegalStateException exception) {
+				failSelf(exception.getMessage(), true);
+				LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation is off: {}", exception.getMessage());
 				return false;
 			}
 			presenterStart = System.nanoTime();
-			presenter = new VulkanPresenter(device, window.get(), queue, gameCount, SlotClock.slotNanos(hertz()));
+			presenter.start();
 		}
 		return presenter != null;
 	}
 
-	public void onBlit(VulkanCommandEncoder encoder, VulkanGpuTexture frame, long submission) {
-		presenter.copyFrame(encoder, frame, submission);
+	/**
+	 * @param gameCount the timeline semaphore in which the game counts its submissions.
+	 */
+	public Presenter withVulkan(VulkanDevice device, WindowImages window, long gameCount, long slotNanos) {
+		if (queue == null) {
+			throw new IllegalStateException("This graphics card has no free compute queue.");
+		}
+		return new VulkanPresenter(device, window, queue, gameCount, slotNanos);
+	}
+
+	public Presenter withOpenGl(int width, int height, long slotNanos) {
+		return new OpenGlPresenter(width, height, slotNanos);
+	}
+
+	public void onBlit(CommandEncoderBackend encoder, GpuTexture frame) {
+		presenter.copyFrame(encoder, frame);
 	}
 
 	public void onPresent() {

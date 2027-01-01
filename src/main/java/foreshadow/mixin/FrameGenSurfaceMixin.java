@@ -4,10 +4,8 @@ import com.mojang.renderpearl.api.device.GpuSurface;
 import com.mojang.renderpearl.api.device.SurfaceException;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.api.CommandEncoderBackend;
-import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
-import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import it.unimi.dsi.fastutil.longs.LongList;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -61,7 +59,7 @@ public abstract class FrameGenSurfaceMixin {
 			return;
 		}
 		long count = ((FrameGenCommandEncoderAccessor) device.createCommandEncoder()).foreshadow$submitSemaphore();
-		if (module.onAcquire(device, this::foreshadow$window, count)) {
+		if (module.onAcquire(slotNanos -> module.withVulkan(device, foreshadow$window(), count, slotNanos))) {
 			callback.cancel();
 		}
 	}
@@ -75,8 +73,7 @@ public abstract class FrameGenSurfaceMixin {
 			return;
 		}
 		HookCatalog.FRAME_GEN_BLIT.hit();
-		module.onBlit((VulkanCommandEncoder) encoder, (VulkanGpuTexture) frame.texture(),
-				((FrameGenCommandEncoderAccessor) encoder).foreshadow$currentSubmitIndex());
+		module.onBlit(encoder, frame.texture());
 		callback.cancel();
 	}
 

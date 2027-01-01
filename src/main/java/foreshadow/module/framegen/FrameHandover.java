@@ -8,8 +8,8 @@ import java.util.function.LongPredicate;
 
 /**
  * Hands finished frames from the render thread to the presenter thread: which copy may be written, which one is the
- * newest, and which one the presenter is using. No Vulkan here: when the GPU is done with something is a number that it
- * counts up to, and the caller knows how far it has come.
+ * newest, and which one the presenter is using. Nothing of OpenGL or Vulkan here: a moment of the GPU's work is a number,
+ * its mark, and the caller knows whether it has passed.
  */
 final class FrameHandover {
 	/** One to write, one that is shown, one that waits, and two that the GPU may still be reading. */
@@ -20,9 +20,9 @@ final class FrameHandover {
 	static final class Copy {
 		/** Which texture it is. */
 		final int index;
-		/** The GPU has drawn the frame and copied it when the game's count reaches this. Set by the render thread. */
+		/** The mark at which the GPU has drawn and copied the frame. Set by the render thread. */
 		long drawn;
-		/** The GPU has finished the last present of it when the presenter's count reaches this. Set by the presenter. */
+		/** The mark at which it has finished the last present of it, or 0. Set by the presenter thread. */
 		long shown;
 
 		Copy(int index) {
@@ -47,7 +47,7 @@ final class FrameHandover {
 	/**
 	 * Takes a copy to write, or null if all of them are still needed. Render thread.
 	 *
-	 * @param presentDone whether the presenter's count has reached a number.
+	 * @param presentDone whether the GPU has passed a mark of a present.
 	 */
 	synchronized Copy beginWrite(LongPredicate presentDone) {
 		writing = null;
@@ -70,7 +70,7 @@ final class FrameHandover {
 	 * Waits while more than one drawn frame is left to show: the game would only draw frames that nobody sees. Render
 	 * thread.
 	 *
-	 * @param drawn whether the game's count has reached a number.
+	 * @param drawn whether the GPU has passed a mark of a copy.
 	 * @param stillOn asked every millisecond; false ends the wait.
 	 * @return false if it took too long.
 	 */
@@ -94,7 +94,7 @@ final class FrameHandover {
 	 * Takes the newest frame the GPU has drawn, or the last one shown if there is no newer one, or null. Presenter
 	 * thread; ends with {@link #release()}.
 	 *
-	 * @param drawn whether the game's count has reached a number.
+	 * @param drawn whether the GPU has passed a mark of a copy.
 	 */
 	synchronized Copy takeNewest(LongPredicate drawn) {
 		Iterator<Copy> newestFirst = waiting.descendingIterator();

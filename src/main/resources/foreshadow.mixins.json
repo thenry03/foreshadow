@@ -7,6 +7,7 @@
   "client": [
     "AuditClockMixin",
     "FrameGenCommandEncoderAccessor",
+    "FrameGenGlSurfaceMixin",
     "FrameGenPhysicalDeviceMixin",
     "FrameGenSurfaceMixin",
     "FrameGenVulkanBackendMixin",
