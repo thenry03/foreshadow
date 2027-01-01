@@ -12,7 +12,7 @@ import java.util.Set;
  * @param bytes the size of that zip.
  */
 public record SupportedPack(String name, String sha256, long bytes, ShaderOptions options) {
-	/** The shadow settings of the profile MEDIUM, the same in both packs. HIGH is the default. */
+	/** The shadow settings of the profile MEDIUM, the same in both Complementary packs. HIGH is the default. */
 	private static final Map<String, Set<String>> MEDIUM = Map.of("shadowDistance", Set.of("128.0"),
 			"ENTITY_SHADOW", Set.of("-1"), "LIGHTSHAFT_QUALI_DEFINE", Set.of("1"));
 	/** Those of LOW. The cache works with it, but its shadows are so cheap that hardly anything is gained. */
@@ -26,5 +26,17 @@ public record SupportedPack(String name, String sha256, long bytes, ShaderOption
 			"1e0f191d15966f70f5369217a61230b2d6b13975921503ff6dd1cd9f7d2759c4", 567_670,
 			ShaderOptions.read("/foreshadow/safe-options-unbound.txt", MEDIUM, LOW));
 
-	static final List<SupportedPack> ALL = List.of(REIMAGINED, UNBOUND);
+	static final SupportedPack BSL = new SupportedPack("BSL v10.1.10",
+			"4a4d282e0adbabc5d4eb6dfabc53c035ddbbf237e1f27fa784d840cb4a8923a9", 1_137_708,
+			ShaderOptions.read("/foreshadow/safe-options-bsl.txt",
+					Map.of("shadowMapResolution", Set.of("1536"), "shadowDistance", Set.of("192.0"),
+							"SHADOW_COLOR", Set.of("false")),
+					Map.of("shadowMapResolution", "1024", "shadowDistance", "128.0", "SHADOW_COLOR", "false")));
+	static final SupportedPack PHOTON = new SupportedPack("Photon v1.4",
+			"da0929b38f5fd99befaaa8cd141cbf60e1fad05b92d916d0eeeee7c79f86c0fd", 3_857_333,
+			ShaderOptions.read("/foreshadow/safe-options-photon.txt",
+					Map.of("SHADOW_COLOR", Set.of("false"), "ENTITY_SHADOWS", Set.of("false")),
+					Map.of("shadowMapResolution", "1024", "SHADOW_COLOR", "false", "ENTITY_SHADOWS", "false")));
+
+	static final List<SupportedPack> ALL = List.of(REIMAGINED, UNBOUND, BSL, PHOTON);
 }

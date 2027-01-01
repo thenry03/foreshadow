@@ -2,6 +2,18 @@
 
 This file lists the notable changes in each version of Foreshadow.
 
+## [0.3.0-alpha] - 2027-01-01
+
+### Added
+
+- Support for BSL v10.1.10 with the profiles HIGH and MEDIUM
+- Support for Photon v1.4 with the profiles HIGH and MEDIUM
+
+### Known limits
+
+- With BSL and Photon, only HIGH has been tried in the game. MEDIUM uses the same shadow code but hasn't been tried.
+- The shadow cache stays off while coloured lighting is on in BSL or Photon
+
 ## [0.2.0-alpha] - 2027-01-01
 
 ### Added

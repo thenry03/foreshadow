@@ -65,6 +65,44 @@ class ShaderOptionsTest {
 		checkProfiles(SupportedPack.UNBOUND);
 	}
 
+	@Test
+	void bslWorksWithHighAndMediumButNotLow() {
+		checkProfiles(SupportedPack.BSL, Map.of("SHADOW_COLOR", false),
+				Map.of("shadowMapResolution", "1536", "shadowDistance", "192.0"),
+				Map.of("SHADOW_COLOR", false, "AO", false),
+				Map.of("shadowMapResolution", "1024", "shadowDistance", "128.0"));
+	}
+
+	@Test
+	void photonWorksWithHighAndMediumButNotLow() {
+		Map<String, Boolean> switches = Map.of("SHADOW_COLOR", false, "ENTITY_SHADOWS", false, "SHADOW_SSRT", false);
+		checkProfiles(SupportedPack.PHOTON, switches, Map.of(), switches, Map.of("shadowMapResolution", "1024"));
+	}
+
+	/** What writes into the pack's voxels from the shadow pass would be missing in a reused frame. */
+	@Test
+	void colouredLightOfBslAndPhotonIsUnsafe() {
+		for (Map.Entry<SupportedPack, String> light : Map.of(SupportedPack.BSL, "MULTICOLORED_BLOCKLIGHT",
+				SupportedPack.PHOTON, "COLORED_LIGHTS").entrySet()) {
+			String found = problem(light.getKey(), Map.of(light.getValue(), true), Map.of());
+			assertTrue(found != null && found.contains(light.getValue()), light.getValue());
+		}
+	}
+
+	/** One setting of LOW, chosen by hand, is not the profile. */
+	@Test
+	void aSmallerMapInPhotonIsNamedAsAnOption() {
+		assertTrue(problem(SupportedPack.PHOTON, Map.of(), Map.of("shadowMapResolution", "1024"))
+				.contains("option shadowMapResolution can"));
+	}
+
+	private static void checkProfiles(SupportedPack pack, Map<String, Boolean> mediumSwitches,
+			Map<String, String> mediumSettings, Map<String, Boolean> lowSwitches, Map<String, String> lowSettings) {
+		assertNull(problem(pack, Map.of(), Map.of()), "HIGH");
+		assertNull(problem(pack, mediumSwitches, mediumSettings), "MEDIUM");
+		assertEquals(LOW_TEXT, problem(pack, lowSwitches, lowSettings), "LOW");
+	}
+
 	private static void checkProfiles(SupportedPack pack) {
 		assertNull(problem(pack, Map.of(), Map.of()), "HIGH");
 		assertNull(problem(pack, Map.of(), MEDIUM), "MEDIUM");
