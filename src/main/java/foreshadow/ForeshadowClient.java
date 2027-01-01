@@ -25,6 +25,7 @@ import foreshadow.audit.HookAuditPlugin;
 import foreshadow.audit.HookCatalog;
 import foreshadow.check.SupportedVersions;
 import foreshadow.module.ModuleRegistry;
+import foreshadow.module.framegen.FrameGenModule;
 import foreshadow.module.shadowcache.ShadowCacheModule;
 
 /**
@@ -67,6 +68,10 @@ public final class ForeshadowClient implements ClientModInitializer {
 		ModuleRegistry registry = new ModuleRegistry(HookCatalog.AUDIT_CLOCK, ChatNotices.INSTANCE);
 		registry.register(ShadowCacheModule.INSTANCE);
 		registry.modules().forEach(module -> registry.setEnabled(module.id(), settings.enabled(module.id())));
+		if (FrameGenModule.REQUESTED) {
+			registry.register(FrameGenModule.INSTANCE);
+			registry.setEnabled(FrameGenModule.ID, true);
+		}
 		Foreshadow.install(registry, settings);
 		Hook.setLateResultListener(registry::onLateApplyResult);
 		HookAudit.install(registry);

@@ -20,6 +20,8 @@ public final class HookCatalog {
 	private static final String SHADOW_CACHE_IRIS_PIPELINE = MIXIN_PACKAGE + "ShadowCacheIrisPipelineMixin";
 	private static final String SHADOW_CACHE_SHADOW_RENDERER = MIXIN_PACKAGE + "ShadowCacheShadowRendererMixin";
 	private static final String SHADOW_CACHE_SECTION_MANAGER = MIXIN_PACKAGE + "ShadowCacheSectionManagerMixin";
+	private static final String VULKAN = "com.mojang.renderpearl.backend.vulkan.";
+	private static final String FRAME_GEN_SURFACE = MIXIN_PACKAGE + "FrameGenSurfaceMixin";
 	private static final String SHADOW_PASS_DESCRIPTOR = "(Lnet/irisshaders/iris/mixin/LevelRendererAccessor;"
 			+ "Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Z)V";
 
@@ -106,6 +108,48 @@ public final class HookCatalog {
 			SHADOW_CACHE_SECTION_SEARCH, SHADOW_CACHE_SECTIONS_FOUND, SHADOW_CACHE_SECTION_REMOVED,
 			SHADOW_CACHE_REBUILD, SHADOW_CACHE_MESH);
 
+	/** Frame generation: one more compute queue. */
+	public static final Hook FRAME_GEN_QUEUE = new Hook("frameGen.queue", MIXIN_PACKAGE + "FrameGenPhysicalDeviceMixin",
+			VULKAN + "VulkanPhysicalDevice", "queueFamilyCreateInfoMap",
+			"()Lit/unimi/dsi/fastutil/ints/Int2IntMap;",
+			"foreshadow$frameGenQueue", Expectation.SOMETIMES);
+	/** Frame generation: and its priority. */
+	public static final Hook FRAME_GEN_PRIORITY = new Hook("frameGen.priority", MIXIN_PACKAGE + "FrameGenVulkanBackendMixin",
+			VULKAN + "VulkanBackend", "createDevice",
+			"(Lcom/mojang/renderpearl/backend/vulkan/init/FeatureSet;"
+					+ "Lcom/mojang/renderpearl/backend/vulkan/VulkanPhysicalDevice;)Lorg/lwjgl/vulkan/VkDevice;",
+			"foreshadow$frameGenPriority", Expectation.SOMETIMES);
+	/** Frame generation: who has the window for the next frame. */
+	public static final Hook FRAME_GEN_ACQUIRE = new Hook("frameGen.acquire", FRAME_GEN_SURFACE,
+			VULKAN + "VulkanGpuSurface", "acquireNextTexture",
+			"()V",
+			"foreshadow$frameGenAcquire", Expectation.SOMETIMES);
+	/** Frame generation: the finished frame. */
+	public static final Hook FRAME_GEN_BLIT = new Hook("frameGen.blit", FRAME_GEN_SURFACE,
+			VULKAN + "VulkanGpuSurface", "blitFromTexture",
+			"(Lcom/mojang/renderpearl/backend/api/CommandEncoderBackend;"
+					+ "Lcom/mojang/renderpearl/api/textures/GpuTextureView;)V",
+			"foreshadow$frameGenBlit", Expectation.SOMETIMES);
+	/** Frame generation: and when it has been sent to the GPU. */
+	public static final Hook FRAME_GEN_PRESENT = new Hook("frameGen.present", FRAME_GEN_SURFACE,
+			VULKAN + "VulkanGpuSurface", "present",
+			"()V",
+			"foreshadow$frameGenPresent", Expectation.SOMETIMES);
+	/** Frame generation: the window gets new images. */
+	public static final Hook FRAME_GEN_CONFIGURE = new Hook("frameGen.configure", FRAME_GEN_SURFACE,
+			VULKAN + "VulkanGpuSurface", "configure",
+			"(Lcom/mojang/renderpearl/api/device/GpuSurface$Configuration;)V",
+			"foreshadow$frameGenConfigure", Expectation.SOMETIMES);
+	/** Frame generation: the window is closed. */
+	public static final Hook FRAME_GEN_CLOSE = new Hook("frameGen.close", FRAME_GEN_SURFACE,
+			VULKAN + "VulkanGpuSurface", "close",
+			"()V",
+			"foreshadow$frameGenClose", Expectation.SOMETIMES);
+
+	/** Every hook of the frame generation module. */
+	public static final List<Hook> FRAME_GEN = List.of(FRAME_GEN_QUEUE, FRAME_GEN_PRIORITY, FRAME_GEN_ACQUIRE,
+			FRAME_GEN_BLIT, FRAME_GEN_PRESENT, FRAME_GEN_CONFIGURE, FRAME_GEN_CLOSE);
+
 	public static final List<Hook> ALL = all();
 
 	private HookCatalog() {
@@ -115,6 +159,7 @@ public final class HookCatalog {
 		List<Hook> hooks = new ArrayList<>();
 		hooks.add(AUDIT_CLOCK);
 		hooks.addAll(SHADOW_CACHE);
+		hooks.addAll(FRAME_GEN);
 		return List.copyOf(hooks);
 	}
 }

@@ -6,6 +6,10 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AuditClockMixin",
+    "FrameGenCommandEncoderAccessor",
+    "FrameGenPhysicalDeviceMixin",
+    "FrameGenSurfaceMixin",
+    "FrameGenVulkanBackendMixin",
     "ShadowCacheIrisPipelineMixin",
     "ShadowCacheRenderPassAccessor",
     "ShadowCacheSectionManagerMixin",
