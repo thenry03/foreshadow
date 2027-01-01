@@ -3,6 +3,7 @@ package foreshadow.module.shadowcache;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +13,14 @@ class ShadowCacheModuleTest {
 	@Test
 	void theStatusOfACacheThatIsOffNeedsNoGame() {
 		assertEquals("Shadow cache: off", ShadowCacheModule.INSTANCE.status());
+	}
+
+	@Test
+	void withVulkanThePlayerLearnsHowToGetOpenGl() {
+		assertNull(ShadowCacheModule.backendProblem("OpenGL"));
+		assertEquals("It works only with OpenGL, and the game uses Vulkan. To use it, set \"Graphics API\" to"
+				+ " \"Prefer OpenGL\" in the video settings and restart the game.",
+				ShadowCacheModule.backendProblem("Vulkan"));
 	}
 
 	@Test

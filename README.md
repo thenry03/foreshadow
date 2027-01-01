@@ -12,6 +12,8 @@ Faster shadows for Iris shaders. Currently supports Complementary Reimagined, Co
 
 > **Keep the shaderpack on its default profile, HIGH, or choose MEDIUM.** The shadow cache is off with any other profile.
 
+> **Choose "Prefer OpenGL" as the Graphics API in Video Settings, then restart the game.** Minecraft 26.4 uses Vulkan by default, and the shadow cache is off with it. Updating from 26.3 resets this setting, even if OpenGL was chosen before.
+
 ## What it does
 
 To draw shadows, shaders must determine what is visible from the sun's perspective. So every frame, the world is drawn twice: once from the player's POV and once from the sun's. The problem with that approach is that it is computationally expensive, even though the result barely changes from one frame to the next.
@@ -24,7 +26,7 @@ Foreshadow doesn't change or include any shader files. If something isn't suppor
 
 ## Performance
 
-**Measured on exactly one device, with one run per shaderpack.** Each cell shows average fps / 1% low, with every shaderpack on its profile HIGH. The last column compares "Cache on" with "Cache off".
+**Measured on exactly one device, with one run per shaderpack, on Minecraft 26.3 with Foreshadow 0.3.0-alpha.** Each cell shows average fps / 1% low, with every shaderpack on its profile HIGH. The last column compares "Cache on" with "Cache off".
 
 | | Cache off | Cache on | Results |
 | :--- | :--- | :--- | :--- |
@@ -72,13 +74,15 @@ Each number comes from only 15 seconds, so small differences can be chance, abov
 
 | | Version |
 | :--- | :--- |
-| Minecraft Java Edition | 26.3 |
-| [Fabric Loader](https://fabricmc.net/use/installer/) | 0.19.5 or newer |
-| [Fabric API](https://modrinth.com/mod/fabric-api) | 0.161.0 or newer |
-| [Sodium](https://modrinth.com/mod/sodium) | 0.9.3 or 0.9.4 |
-| [Iris](https://modrinth.com/mod/iris) | 1.12.3 |
+| Minecraft Java Edition | 26.4.1 |
+| [Fabric Loader](https://fabricmc.net/use/installer/) | 0.20.0 or newer |
+| [Fabric API](https://modrinth.com/mod/fabric-api) | 0.170.1 or newer |
+| [Sodium](https://modrinth.com/mod/sodium) | 0.9.4 |
+| [Iris](https://modrinth.com/mod/iris) | 1.12.5 |
 | Java | 25 |
-| Graphics | OpenGL only |
+| Graphics | OpenGL only ("Prefer OpenGL" in Video Settings) |
+
+For Minecraft 26.3, use [Foreshadow 0.4.0-alpha](../../releases/tag/v0.4.0-alpha).
 
 And one of these shaderpacks, as the original zip. These are the tested versions; other versions usually work too, with a message in chat:
 
@@ -93,11 +97,12 @@ Foreshadow requires Sodium and doesn't replace it.
 
 ## Installation
 
-1. Install Fabric Loader for Minecraft 26.3.
+1. Install Fabric Loader for Minecraft 26.4.1.
 2. Put Fabric API, Sodium, Iris and Foreshadow in the `mods` folder.
 3. Put the zip of a supported shaderpack in the `shaderpacks` folder. Don't unzip, edit or rename it.
-4. Start the game, select the shaderpack and leave it on its default profile, HIGH, or choose MEDIUM.
-5. Join a world and run `/foreshadow`. It should say that the cache is on.
+4. Start the game, set "Graphics API" to "Prefer OpenGL" in Video Settings and restart the game.
+5. Select the shaderpack and leave it on its default profile, HIGH, or choose MEDIUM.
+6. Join a world and run `/foreshadow`. It should say that the cache is on.
 
 ## Settings
 
@@ -117,9 +122,9 @@ The shadow cache is on by default. There are two ways to switch it on or off, an
 - There is no gain in the Nether, because the supported shaderpacks have no shadow map there.
 - Shadows of waving plants, new chunks and blocks changed by someone else can be up to two frames late. When the player places or breaks a block, its shadow updates together with the block.
 
-**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4, Complementary Unbound, BSL and Photon were only tested on the laptop, and BSL and Photon only on HIGH. During play testing, I didn't notice any visual difference between shadow caching on and off.
+**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4, Complementary Unbound, BSL and Photon were only tested on the laptop, and BSL and Photon only on HIGH. Those tests were on Minecraft 26.3. On 26.4.1, only Complementary Unbound has been tested so far, on the laptop and on HIGH. During play testing on Minecraft 26.3, I didn't notice any visual difference between shadow caching on and off.
 
-**Not tested yet:** AMD and Intel GPUs, Linux, macOS, multiplayer servers and long sessions. I used an earlier version with many other mods, but I haven't tested this release with them. Reports about any of these are welcome.
+**Not tested yet:** the other three shaderpacks on Minecraft 26.4.1 (Photon's Modrinth page doesn't list 26.4 yet), AMD and Intel GPUs, Linux, macOS, multiplayer servers and long sessions. I used an earlier version with many other mods, but I haven't tested this release with them. Reports about any of these are welcome.
 
 ## FAQ
 
@@ -127,7 +132,7 @@ The shadow cache is on by default. There are two ways to switch it on or off, an
 Not pixel for pixel. The shadows of waving plants can be up to two frames old, for example. I haven't noticed a difference while playing, but I'd like to know if someone does.
 
 **Why is the cache off?**
-Run `/foreshadow` to see the reason. The most likely one is that the shaderpack isn't on HIGH or MEDIUM. It can also be coloured lighting, another changed shader option, a different shaderpack file, a different version of Iris or Sodium, Vulkan, an incompatible mod, or being in the Nether.
+Run `/foreshadow` to see the reason. The most likely ones are that the game uses Vulkan, or that the shaderpack isn't on HIGH or MEDIUM. It can also be coloured lighting, another changed shader option, a different shaderpack file, a different version of Iris or Sodium, an incompatible mod, or being in the Nether.
 
 **Does it work with other shaderpacks?**
 It works with Complementary Reimagined, Complementary Unbound, BSL and Photon. Others can be used with Foreshadow installed, but the cache stays off.
@@ -138,12 +143,12 @@ I don't know yet. I've only tested it on Windows 11 with NVIDIA graphics cards.
 **Does the server need it?**
 No, it only runs on the player's computer. I haven't tested it on multiplayer servers yet.
 
-**Will it support Minecraft 26.4?**
-Not in this version. Minecraft 26.4 uses Vulkan by default, and Foreshadow only works with OpenGL for now.
+**Does it work with Vulkan?**
+Not yet. Minecraft 26.4 uses Vulkan by default, so choose "Prefer OpenGL" in Video Settings and restart the game. Support for Vulkan is planned.
 
 ## Coming next
 
-This feature is planned and is not in 0.3.0-alpha.
+This feature is planned and is not in this version.
 
 **Camera reprojection (experimental):** a form of frame generation. It creates extra frames between the real ones by adapting the last frame to the current camera view, so camera movement should feel smoother. Mobs, water and animations still update at the real frame rate.
 

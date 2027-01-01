@@ -61,15 +61,18 @@ public abstract class ShadowCacheShadowRendererMixin {
 					target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup("
 					+ "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;"
 					+ "Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;"
-					+ "Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V", ordinal = 0), require = 0)
+					+ "Lcom/mojang/renderpearl/api/textures/GpuTextureView;"
+					+ "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V", ordinal = 0),
+			require = 0)
 	private void foreshadow$shadowCacheOpaque(ChunkSectionsToRender sections, ChunkSectionLayerGroup group, RenderPass pass,
-			GpuSampler sampler, GpuTextureView atlas, boolean wireframe) {
+			GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog, boolean wireframe,
+			boolean waterMask) {
 		if (!ShadowCacheModule.INSTANCE.active()) {
-			sections.renderGroup(group, pass, sampler, atlas, wireframe);
+			sections.renderGroup(group, pass, sampler, atlas, fog, wireframe, waterMask);
 			return;
 		}
 		ShadowCacheModule.INSTANCE.onOpaque(targets,
-				() -> sections.renderGroup(group, pass, sampler, atlas, wireframe));
+				() -> sections.renderGroup(group, pass, sampler, atlas, fog, wireframe, waterMask));
 	}
 
 	@Redirect(method = "copyPreTranslucentDepth(Lnet/irisshaders/iris/mixin/LevelRendererAccessor;)V",
@@ -90,15 +93,18 @@ public abstract class ShadowCacheShadowRendererMixin {
 					target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup("
 					+ "Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;"
 					+ "Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;"
-					+ "Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V", ordinal = 1), require = 0)
+					+ "Lcom/mojang/renderpearl/api/textures/GpuTextureView;"
+					+ "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V", ordinal = 1),
+			require = 0)
 	private void foreshadow$shadowCacheTranslucent(ChunkSectionsToRender sections, ChunkSectionLayerGroup group,
-			RenderPass pass, GpuSampler sampler, GpuTextureView atlas, boolean wireframe) {
+			RenderPass pass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures fog,
+			boolean wireframe, boolean waterMask) {
 		if (!ShadowCacheModule.INSTANCE.active()) {
-			sections.renderGroup(group, pass, sampler, atlas, wireframe);
+			sections.renderGroup(group, pass, sampler, atlas, fog, wireframe, waterMask);
 			return;
 		}
 		ShadowCacheModule.INSTANCE.onTranslucent(targets, pass,
-				() -> sections.renderGroup(group, pass, sampler, atlas, wireframe));
+				() -> sections.renderGroup(group, pass, sampler, atlas, fog, wireframe, waterMask));
 	}
 
 	@Inject(method = "renderShadowPass(Lnet/irisshaders/iris/mixin/LevelRendererAccessor;"

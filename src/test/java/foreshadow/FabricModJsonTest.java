@@ -35,13 +35,13 @@ class FabricModJsonTest {
 
 	@Test
 	void theGameStartsWithSupportedAndOtherVersions() throws IOException, VersionParsingException {
-		assertTrue(accepts("iris", "1.12.3+mc26.3"));
-		assertTrue(accepts("iris", "1.12.4+mc26.3"));
-		assertTrue(accepts("sodium", "0.9.3+mc26.3"));
-		assertTrue(accepts("sodium", "0.9.4+mc26.3"));
-		assertTrue(accepts("minecraft", "26.3"));
-		assertTrue(accepts("minecraft", "26.3.1"));
-		assertFalse(accepts("minecraft", "26.2"));
+		assertTrue(accepts("iris", "1.12.5+mc26.4.1"));
+		assertTrue(accepts("iris", "1.12.6+mc26.4.1"));
+		assertTrue(accepts("sodium", "0.9.4+mc26.4"));
+		assertTrue(accepts("sodium", "0.9.5+mc26.4"));
+		assertTrue(accepts("minecraft", "26.4.1"));
+		assertTrue(accepts("minecraft", "26.4.2"));
+		assertFalse(accepts("minecraft", "26.3"));
 	}
 
 	@Test
