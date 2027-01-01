@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.stream.IntStream;
 
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.backend.opengl.GlTexture;
+import net.irisshaders.iris.mixinterface.GpuTextureInterface;
 import net.irisshaders.iris.shadows.ShadowRenderTargets;
 import net.irisshaders.iris.targets.RenderTarget;
 import org.lwjgl.opengl.ARBCopyImage;
@@ -123,7 +123,7 @@ final class SavedMap {
 	}
 
 	private static int glId(GpuTexture texture) {
-		return ((GlTexture) texture).glId();
+		return ((GpuTextureInterface) texture).iris$getGlId();
 	}
 
 	private static int[] texturesOf(ShadowRenderTargets targets) {

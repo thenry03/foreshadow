@@ -11,7 +11,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
@@ -34,6 +33,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11C;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -250,7 +250,7 @@ public final class ShadowCacheModule extends Module {
 			runs(() -> {
 				pass.disableScissor();
 				// that only counts for a next draw of this pass, and there is none
-				GlStateManager._scissorBox(0, 0, resolution, resolution);
+				GL11C.glScissor(0, 0, resolution, resolution);
 			});
 		}
 	}
@@ -325,11 +325,18 @@ public final class ShadowCacheModule extends Module {
 		}
 	}
 
+	/** The game prefers Vulkan, so this is what most players see first. */
+	static String backendProblem(String backend) {
+		return backend.equals(OPENGL) ? null : "It works only with OpenGL, and the game uses " + backend
+				+ ". To use it, set \"Graphics API\" to \"Prefer OpenGL\" in the video settings and restart the game.";
+	}
+
 	private static String environmentProblem() {
 		GpuDevice device = RenderSystem.tryGetDevice();
 		String backend = device == null ? "an unknown backend" : device.getDeviceInfo().backendName();
-		if (!backend.equals(OPENGL)) {
-			return "It works only with OpenGL, and the game uses " + backend + ".";
+		String backendProblem = backendProblem(backend);
+		if (backendProblem != null) {
+			return backendProblem;
 		}
 		String missing = SavedMap.missingFunction(GL.getCapabilities());
 		if (missing != null) {

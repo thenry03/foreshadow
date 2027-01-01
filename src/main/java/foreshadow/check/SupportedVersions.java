@@ -13,9 +13,9 @@ import net.fabricmc.loader.api.FabricLoader;
  * version none of its mixins is applied. Loads no class of the game: the mixin plugin asks before there is one.
  */
 public final class SupportedVersions {
-	/** Mod ids and versions, without build metadata such as {@code +mc26.3}. */
-	static final Map<String, List<String>> VERSIONS = Map.of("minecraft", List.of("26.3"), "iris", List.of("1.12.3"),
-			"sodium", List.of("0.9.3", "0.9.4"));
+	/** Mod ids and versions, without build metadata such as {@code +mc26.4}. */
+	static final Map<String, List<String>> VERSIONS = Map.of("minecraft", List.of("26.4.1"), "iris", List.of("1.12.5"),
+			"sodium", List.of("0.9.4"));
 	private static final Map<String, String> NAMES = Map.of("minecraft", "Minecraft", "iris", "Iris", "sodium",
 			"Sodium");
 
