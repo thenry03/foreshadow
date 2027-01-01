@@ -16,11 +16,11 @@ class ShadowCacheModuleTest {
 	}
 
 	@Test
-	void withVulkanThePlayerLearnsHowToGetOpenGl() {
+	void itWorksWithOpenGlAndVulkanOnly() {
 		assertNull(ShadowCacheModule.backendProblem("OpenGL"));
-		assertEquals("It works only with OpenGL, and the game uses Vulkan. To use it, set \"Graphics API\" to"
-				+ " \"Prefer OpenGL\" in the video settings and restart the game.",
-				ShadowCacheModule.backendProblem("Vulkan"));
+		assertNull(ShadowCacheModule.backendProblem("Vulkan"));
+		assertEquals("It works only with OpenGL and Vulkan, and the game uses Metal.",
+				ShadowCacheModule.backendProblem("Metal"));
 	}
 
 	@Test

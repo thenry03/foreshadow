@@ -54,6 +54,10 @@ public final class HookCatalog {
 	public static final Hook SHADOW_CACHE_OPAQUE = new Hook("shadowCache.opaque",
 			SHADOW_CACHE_SHADOW_RENDERER, SHADOW_RENDERER, "renderShadowPass", SHADOW_PASS_DESCRIPTOR,
 			"foreshadow$shadowCacheOpaque", Expectation.SOMETIMES);
+	/** Shadow cache: the same with Vulkan, where the map can only be copied after the render pass. */
+	public static final Hook SHADOW_CACHE_OPAQUE_END = new Hook("shadowCache.opaqueEnd",
+			SHADOW_CACHE_SHADOW_RENDERER, SHADOW_RENDERER, "renderShadowPass", SHADOW_PASS_DESCRIPTOR,
+			"foreshadow$shadowCacheOpaqueEnd", Expectation.SOMETIMES);
 	/** Shadow cache: Iris's copy of the depth before the water, only of the part that was put back. */
 	public static final Hook SHADOW_CACHE_DEPTH_COPY = new Hook("shadowCache.depthCopy",
 			SHADOW_CACHE_SHADOW_RENDERER, SHADOW_RENDERER, "copyPreTranslucentDepth",
@@ -98,7 +102,7 @@ public final class HookCatalog {
 	/** Every hook of the shadow cache module. */
 	public static final List<Hook> SHADOW_CACHE = List.of(SHADOW_CACHE_BEGIN, SHADOW_CACHE_CLEAR_DEPTH,
 			SHADOW_CACHE_CLEAR_COLORS, SHADOW_CACHE_MODEL_VIEW, SHADOW_CACHE_FRUSTUM, SHADOW_CACHE_OPAQUE,
-			SHADOW_CACHE_DEPTH_COPY, SHADOW_CACHE_TRANSLUCENT, SHADOW_CACHE_SHADOW_RETURN,
+			SHADOW_CACHE_OPAQUE_END, SHADOW_CACHE_DEPTH_COPY, SHADOW_CACHE_TRANSLUCENT, SHADOW_CACHE_SHADOW_RETURN,
 			SHADOW_CACHE_SECTION_SEARCH, SHADOW_CACHE_SECTIONS_FOUND, SHADOW_CACHE_SECTION_REMOVED,
 			SHADOW_CACHE_REBUILD, SHADOW_CACHE_MESH);
 

@@ -75,6 +75,18 @@ public abstract class ShadowCacheShadowRendererMixin {
 				() -> sections.renderGroup(group, pass, sampler, atlas, fog, wireframe, waterMask));
 	}
 
+	/** The first close is the one after the opaque terrain. */
+	@Inject(method = "renderShadowPass(Lnet/irisshaders/iris/mixin/LevelRendererAccessor;"
+			+ "Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Z)V",
+			at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/commands/RenderPass;close()V", ordinal = 0,
+					shift = At.Shift.AFTER), require = 0)
+	private void foreshadow$shadowCacheOpaqueEnd(CallbackInfo callback) {
+		if (!ShadowCacheModule.INSTANCE.active()) {
+			return;
+		}
+		ShadowCacheModule.INSTANCE.onOpaqueEnd(targets);
+	}
+
 	@Redirect(method = "copyPreTranslucentDepth(Lnet/irisshaders/iris/mixin/LevelRendererAccessor;)V",
 			at = @At(value = "INVOKE",
 					target = "Lnet/irisshaders/iris/shadows/ShadowRenderTargets;copyPreTranslucentDepth()V"),

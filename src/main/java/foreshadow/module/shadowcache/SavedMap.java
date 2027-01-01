@@ -14,14 +14,14 @@ import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GLCapabilities;
 
 /**
- * Copies of a region of the shadow map's textures with only the opaque terrain in them: the depth and every shadow
- * colour.
+ * The saved map for OpenGL: copies of a region of the shadow map's textures with only the opaque terrain in them, the
+ * depth and every shadow colour.
  *
  * <p>{@code glCopyImageSubData} between textures of the same format, as Iris itself copies this depth. No call here
  * changes a binding, so neither the game's nor Iris's cached state is touched. Both extensions are asked for at run
  * time: the game's context is OpenGL 3.3. Render thread.
  */
-final class SavedMap {
+final class SavedMap implements MapCopy {
 	private static final int LEVELS = 1;
 	/** OpenGL keeps one flag per kind of error; a lost context may report errors for ever. */
 	private static final int MAX_DRAINED_ERRORS = 16;
@@ -32,12 +32,8 @@ final class SavedMap {
 	private MapRegion region;
 	private boolean restoreChecked;
 
-	/**
-	 * Saves what is in the shadow map now. Allocates on first use and when the pack's targets change.
-	 *
-	 * @return null, or why the map cannot be saved.
-	 */
-	String save(ShadowRenderTargets targets, MapRegion wanted) {
+	@Override
+	public String save(ShadowRenderTargets targets, MapRegion wanted) {
 		int[] current = texturesOf(targets);
 		if (wanted.equals(region) && Arrays.equals(current, sources)) {
 			copyOut();
@@ -54,12 +50,8 @@ final class SavedMap {
 		return problem("saving");
 	}
 
-	/**
-	 * Puts the saved terrain back into the shadow map.
-	 *
-	 * @return null, or what went wrong.
-	 */
-	String restore() {
+	@Override
+	public String restore() {
 		if (restoreChecked) {
 			copyBack();
 			return null;
@@ -70,15 +62,14 @@ final class SavedMap {
 		return problem("restoring");
 	}
 
-	/**
-	 * Copies the depth of the region to the depth without water, as Iris does with the whole map.
-	 */
-	void copyDepth(ShadowRenderTargets targets) {
+	@Override
+	public void copyDepth(ShadowRenderTargets targets) {
 		copy(glId(targets.getDepthTexture()), region.start(), glId(targets.getDepthTextureNoTranslucents()),
 				region.start());
 	}
 
-	void free() {
+	@Override
+	public void free() {
 		if (copies.length > 0) {
 			GL11C.glDeleteTextures(copies);
 		}
@@ -88,7 +79,8 @@ final class SavedMap {
 		restoreChecked = false;
 	}
 
-	String describe() {
+	@Override
+	public String describe() {
 		return copies.length == 0 ? "no copy" : copies.length + " textures of " + region.size() + " x " + region.size();
 	}
 
