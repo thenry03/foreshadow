@@ -122,7 +122,7 @@ The shadow cache is on by default. There are two ways to switch it on or off, an
 - There is no gain in the Nether, because the supported shaderpacks have no shadow map there.
 - Shadows of waving plants, new chunks and blocks changed by someone else can be up to two frames late. When the player places or breaks a block, its shadow updates together with the block.
 
-**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4, Complementary Unbound, BSL and Photon were only tested on the laptop, and BSL and Photon only on HIGH. Those tests were on Minecraft 26.3. On 26.4.1, only Complementary Unbound has been tested so far, on the laptop and on HIGH. During play testing, I didn't notice any visual difference between shadow caching on and off.
+**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4, Complementary Unbound, BSL and Photon were only tested on the laptop, and BSL and Photon only on HIGH. Those tests were on Minecraft 26.3. On 26.4.1, only Complementary Unbound has been tested so far, on the laptop and on HIGH. During play testing on Minecraft 26.3, I didn't notice any visual difference between shadow caching on and off.
 
 **Not tested yet:** the other three shaderpacks on Minecraft 26.4.1 (Photon's Modrinth page doesn't list 26.4 yet), AMD and Intel GPUs, Linux, macOS, multiplayer servers and long sessions. I used an earlier version with many other mods, but I haven't tested this release with them. Reports about any of these are welcome.
 

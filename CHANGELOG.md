@@ -2,7 +2,7 @@
 
 This file lists the notable changes in each version of Foreshadow.
 
-## [0.4.1-alpha] - not released yet
+## [0.4.1-alpha] - 2027-01-01
 
 For Minecraft 26.4.1. With Minecraft 26.3, stay on 0.4.0-alpha.
 
