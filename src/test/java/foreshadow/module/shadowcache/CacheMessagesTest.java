@@ -128,6 +128,29 @@ class CacheMessagesTest {
 	}
 
 	@Test
+	void anOptionThatStoresDataInTheShadowPassIsNamedInstead() {
+		assertEquals(CacheMessages.SHADOW_DATA, CacheMessages.reason(CacheMessages.SHADOW_DATA, null));
+		assertEquals(OPTION, CacheMessages.reason(CacheMessages.SHADOW_DATA, OPTION));
+	}
+
+	@Test
+	void theWarningAboutAnUntestedPackIsToldOnceAndOnlyWhenTheCacheWorks() {
+		messages.onFrame(OPTION);
+		messages.warnOnce("Untested.");
+		expect("warn: Cache is off. " + OPTION);
+		messages.onFrame(null);
+		messages.warnOnce("Untested.");
+		messages.warnOnce("Untested.");
+		messages.forgetProblem();
+		messages.onFrame(null);
+		messages.warnOnce("Untested.");
+		expect("tell: Cache is on again.", "warn: Untested.");
+		messages.warnOnce(null);
+		messages.warnOnce("Another one.");
+		expect("warn: Another one.");
+	}
+
+	@Test
 	void anyOtherProblemOfThePipelineComesFirst() {
 		assertEquals(OTHER_PACK, CacheMessages.reason(OTHER_PACK, OPTION));
 		assertEquals(CacheMessages.NO_SHADOW_MAP, CacheMessages.reason(CacheMessages.NO_SHADOW_MAP, OPTION));

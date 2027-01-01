@@ -12,9 +12,10 @@ import java.util.function.Consumer;
 final class CacheMessages {
 	static final String NO_SHADOW_MAP = "The shader pack has no shadow map in this dimension.";
 	static final String OTHER_CULLING = "The shader pack chooses in its own way what casts shadows.";
-	static final String SHADOW_COMPUTE = "The shader pack runs compute programs on its shadow map.";
+	static final String SHADOW_COMPUTE = "The shader pack runs more programs on its shadow map.";
+	static final String SHADOW_DATA = "The shader pack stores other data while it draws its shadow map.";
 	/** Usually the result of a changed option, whose name helps the player more. */
-	private static final Set<String> OPTION_EFFECTS = Set.of(OTHER_CULLING, SHADOW_COMPUTE);
+	private static final Set<String> OPTION_EFFECTS = Set.of(OTHER_CULLING, SHADOW_COMPUTE, SHADOW_DATA);
 
 	private final String name;
 	private final Consumer<String> tell;
@@ -27,6 +28,8 @@ final class CacheMessages {
 	private String toldProblem;
 	/** The player switched the cache on, and the next frame shows whether it works. */
 	private boolean answerDue;
+	/** The last text of {@link #warnOnce}, or null. */
+	private String lastWarning;
 
 	/**
 	 * @param log gets the problem, or null for none, when it changed and the chat stays silent.
@@ -57,6 +60,18 @@ final class CacheMessages {
 
 	void forgetProblem() {
 		problem = null;
+	}
+
+	/**
+	 * After {@link #onFrame}: something the player should know while the cache works.
+	 *
+	 * @param warning or null for nothing.
+	 */
+	void warnOnce(String warning) {
+		if (warning != null && problem == null && !warning.equals(lastWarning)) {
+			lastWarning = warning;
+			warn.accept(warning);
+		}
 	}
 
 	/**

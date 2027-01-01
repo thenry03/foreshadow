@@ -2,6 +2,24 @@
 
 This file lists the notable changes in each version of Foreshadow.
 
+## [0.4.0-alpha] - 2027-01-01
+
+### Added
+
+- The shadow cache now also works with other versions of the four supported shaderpacks, so a shaderpack update no longer switches it off. Before it turns on, it checks that the shaderpack's shadow programs only draw shadows.
+- A chat message, once per game session, when the version of the shaderpack hasn't been tested. `/foreshadow` shows it too.
+
+### Changed
+
+- An edited zip that keeps its original file name now counts as an untested version. Before, the cache stayed off with it.
+
+### Known limits
+
+- Other versions are recognised by their original file name, such as `BSL_v10.1.9.zip`. With a renamed zip, the cache only works if it is one of the tested versions.
+- The check can't tell whether shadows look right. If they look wrong with an untested version, switch the cache off and report it.
+- Of the untested versions, only Complementary Reimagined r5.9.3 has been tried in the game, on HIGH
+- With an untested version, the whole shadow map is copied instead of a part of it, so the gain may be a little smaller
+
 ## [0.3.0-alpha] - 2027-01-01
 
 ### Added
