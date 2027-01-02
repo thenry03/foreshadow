@@ -8,12 +8,10 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 import foreshadow.check.SupportedVersions;
-import foreshadow.module.framegen.FrameGenSwitch;
 
 /**
  * Mixin config plugin of {@code foreshadow.mixins.json}: after each of our mixins is applied, checks in the transformed
- * class which of its hooks really got injected. With versions the mod was not made for, no mixin is applied; those of the
- * frame generation experiment only for players who asked for it.
+ * class which of its hooks really got injected. With versions the mod was not made for, no mixin is applied.
  */
 public final class HookAuditPlugin implements IMixinConfigPlugin {
 	private final boolean supported = SupportedVersions.problem() == null;
@@ -29,11 +27,7 @@ public final class HookAuditPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-		return supported && isWanted(mixinClassName, FrameGenSwitch.REQUESTED);
-	}
-
-	static boolean isWanted(String mixinClassName, boolean frameGenRequested) {
-		return frameGenRequested || !mixinClassName.startsWith(HookCatalog.FRAME_GEN_MIXINS);
+		return supported;
 	}
 
 	@Override

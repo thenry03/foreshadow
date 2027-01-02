@@ -5,12 +5,13 @@ import java.nio.file.Files;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
- * Whether this player asked for the experiment: then the file {@value #FILE} is in the config folder. Read before the
- * mixins are applied, so this class must not touch the game's.
+ * For the benchmark, which can only switch the shadow cache: with the file {@value #FILE} in the config folder, frame
+ * generation is on from the start and runs only while the shadow cache is on too.
  */
 public final class FrameGenSwitch {
 	private static final String FILE = "foreshadow-frame-generation-experiment";
-	public static final boolean REQUESTED = Files.exists(FabricLoader.getInstance().getConfigDir().resolve(FILE));
+	public static final boolean FOLLOWS_SHADOW_CACHE =
+			Files.exists(FabricLoader.getInstance().getConfigDir().resolve(FILE));
 
 	private FrameGenSwitch() {
 	}

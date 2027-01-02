@@ -24,6 +24,7 @@ import foreshadow.audit.HookAudit;
 import foreshadow.audit.HookAuditPlugin;
 import foreshadow.audit.HookCatalog;
 import foreshadow.check.SupportedVersions;
+import foreshadow.module.Module;
 import foreshadow.module.ModuleRegistry;
 import foreshadow.module.framegen.FrameGenModule;
 import foreshadow.module.framegen.FrameGenSwitch;
@@ -37,7 +38,10 @@ public final class ForeshadowClient implements ClientModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 	private static final String SHADOW_CACHE_KEY = "key.foreshadow.shadow_cache";
 
+	private static final String FRAME_GENERATION_KEY = "key.foreshadow.frame_generation";
+
 	private static KeyMapping shadowCacheKey;
+	private static KeyMapping frameGenerationKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -62,29 +66,31 @@ public final class ForeshadowClient implements ClientModInitializer {
 
 	private static void start() {
 		Settings settings = new Settings(FabricLoader.getInstance().getConfigDir().resolve(Settings.FILE_NAME),
-				Map.of(ShadowCacheModule.ID, true));
+				Map.of(ShadowCacheModule.ID, true, FrameGenModule.ID, FrameGenSwitch.FOLLOWS_SHADOW_CACHE));
 		if (settings.problem() != null) {
 			ChatNotices.INSTANCE.warn(settings.problem());
 		}
 		ModuleRegistry registry = new ModuleRegistry(HookCatalog.AUDIT_CLOCK, ChatNotices.INSTANCE);
 		registry.register(ShadowCacheModule.INSTANCE);
+		registry.register(FrameGenModule.INSTANCE);
 		registry.modules().forEach(module -> registry.setEnabled(module.id(), settings.enabled(module.id())));
-		if (FrameGenSwitch.REQUESTED) {
-			registry.register(FrameGenModule.INSTANCE);
-			registry.setEnabled(FrameGenModule.ID, true);
-		}
 		Foreshadow.install(registry, settings);
 		Hook.setLateResultListener(registry::onLateApplyResult);
 		HookAudit.install(registry);
 		KeyMapping.Category keys = KeyMapping.Category
 				.register(Identifier.fromNamespaceAndPath(Foreshadow.MOD_ID, "main"));
-		shadowCacheKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(SHADOW_CACHE_KEY,
-				InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), keys));
+		shadowCacheKey = unboundKey(SHADOW_CACHE_KEY, keys);
+		frameGenerationKey = unboundKey(FRAME_GENERATION_KEY, keys);
 		ClientLifecycleEvents.CLIENT_STARTED.register(ForeshadowClient::onClientStarted);
 		ClientTickEvents.END_CLIENT_TICK.register(ForeshadowClient::onClientTick);
 		// the event may come from the network thread
 		ClientPlayConnectionEvents.DISCONNECT
 				.register((handler, client) -> client.execute(ShadowCacheModule.INSTANCE::reset));
+	}
+
+	private static KeyMapping unboundKey(String name, KeyMapping.Category category) {
+		return KeyMappingHelper.registerKeyMapping(new KeyMapping(name, InputConstants.Type.KEYBOARD,
+				InputConstants.UNKNOWN.getValue(), category));
 	}
 
 	private static void onClientStarted(Minecraft minecraft) {
@@ -96,11 +102,15 @@ public final class ForeshadowClient implements ClientModInitializer {
 	}
 
 	private static void onClientTick(Minecraft minecraft) {
-		while (shadowCacheKey.consumeClick()) {
-			ShadowCacheModule cache = ShadowCacheModule.INSTANCE;
+		switchWith(shadowCacheKey, ShadowCacheModule.INSTANCE);
+		switchWith(frameGenerationKey, FrameGenModule.INSTANCE);
+	}
+
+	private static void switchWith(KeyMapping key, Module module) {
+		while (key.consumeClick()) {
 			// after a failure that can be tried again, the first press does that
-			boolean retry = cache.failureReason() != null && !cache.failurePermanent();
-			Foreshadow.setWanted(ShadowCacheModule.ID, retry || !Foreshadow.wanted(ShadowCacheModule.ID));
+			boolean retry = module.failureReason() != null && !module.failurePermanent();
+			Foreshadow.setWanted(module.id(), retry || !Foreshadow.wanted(module.id()));
 		}
 	}
 
@@ -111,6 +121,7 @@ public final class ForeshadowClient implements ClientModInitializer {
 		}
 		source.sendFeedback(Component.literal(ShadowCacheModule.INSTANCE.status()));
 		ShadowCacheModule.INSTANCE.details().forEach(line -> source.sendFeedback(Component.literal(line)));
+		source.sendFeedback(Component.literal(FrameGenModule.INSTANCE.status()));
 		return 1;
 	}
 }

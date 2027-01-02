@@ -12,8 +12,6 @@ import foreshadow.audit.Hook.Expectation;
  */
 public final class HookCatalog {
 	private static final String MIXIN_PACKAGE = "foreshadow.mixin.";
-	/** How the names of all mixins of the frame generation experiment begin. */
-	static final String FRAME_GEN_MIXINS = MIXIN_PACKAGE + "FrameGen";
 	private static final String MINECRAFT = "net.minecraft.client.Minecraft";
 	private static final String IRIS_PIPELINE = "net.irisshaders.iris.pipeline.IrisRenderingPipeline";
 	private static final String SHADOW_RENDERER = "net.irisshaders.iris.shadows.ShadowRenderer";

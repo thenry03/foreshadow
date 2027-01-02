@@ -1,7 +1,10 @@
 {
   "key.category.foreshadow.main": "Foreshadow",
   "key.foreshadow.shadow_cache": "Shadow cache on/off",
+  "key.foreshadow.frame_generation": "Frame generation on/off",
   "foreshadow.settings.page": "General",
   "foreshadow.settings.shadow_cache": "Shadow cache",
-  "foreshadow.settings.shadow_cache.tooltip": "Reuses the shadows of blocks for up to 2 frames instead of drawing them again every frame. Shadows of moving plants and new chunks can be up to 2 frames late. Works at once, no restart needed."
+  "foreshadow.settings.shadow_cache.tooltip": "Reuses the shadows of blocks for up to 2 frames instead of drawing them again every frame. Shadows of moving plants and new chunks can be up to 2 frames late. Works at once, no restart needed.",
+  "foreshadow.settings.frame_generation": "Frame generation*",
+  "foreshadow.settings.frame_generation.tooltip": "Shows extra frames between the real ones, so moving the camera looks smoother.\n\n*Made by camera reprojection: the last frame is adjusted to where you look now. Mobs, water and animations still move at the real frame rate. Lowers the real frame rate somewhat and adds some click delay. Experimental, off by default. Works at once, no restart needed."
 }

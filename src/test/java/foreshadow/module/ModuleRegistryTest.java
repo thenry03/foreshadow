@@ -72,6 +72,15 @@ class ModuleRegistryTest {
 	}
 
 	@Test
+	void aFeatureThePlayerDoesNotUseFailsSilently() {
+		registry.setEnabled("test", false);
+		clock.recordApplyState(Hook.ApplyState.APPLIED);
+		registry.runStartupAudit(className -> false);
+		assertEquals(ModuleRegistry.CONFLICT, module.failureReason());
+		assertTrue(notices.isEmpty());
+	}
+
+	@Test
 	void moduleWaitsForTheStartupAudit() {
 		applyAll();
 		assertFalse(module.active());

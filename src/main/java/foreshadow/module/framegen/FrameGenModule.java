@@ -2,7 +2,6 @@ package foreshadow.module.framegen;
 
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
-import java.util.Objects;
 import java.util.function.LongFunction;
 
 import com.mojang.renderpearl.api.textures.GpuTexture;
@@ -24,6 +23,7 @@ import org.lwjgl.vulkan.VkQueueFamilyProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import foreshadow.ChatNotices;
 import foreshadow.Foreshadow;
 import foreshadow.audit.Hook;
 import foreshadow.audit.HookCatalog;
@@ -31,14 +31,14 @@ import foreshadow.module.Module;
 import foreshadow.module.shadowcache.ShadowCacheModule;
 
 /**
- * Experiment, not a feature yet: shows the last frame again between the real ones, as seen from where the camera is by
- * then, to see how evenly that can be done and what it costs. In a world it follows the switch of the shadow
- * cache, so that the benchmark can turn it on and off, and the log has the counts. Only with {@link FrameGenSwitch}.
+ * Shows the last frame again between the real ones, as seen from where the camera is by then. Only in a world and with a
+ * shader pack; the log has the counts.
  */
 public final class FrameGenModule extends Module {
 	public static final String ID = "frameGen";
 	public static final FrameGenModule INSTANCE = new FrameGenModule();
 
+	private static final String NAME = "Frame generation";
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 
 	private final CameraPath path = new CameraPath();
@@ -50,13 +50,24 @@ public final class FrameGenModule extends Module {
 	private long presenterStart;
 
 	private FrameGenModule() {
-		super(ID, "Frame generation", HookCatalog.FRAME_GEN);
+		super(ID, NAME, HookCatalog.FRAME_GEN);
 	}
 
 	// While the game starts: the module is not active yet
 
 	/** One queue more than the game asks for, if the graphics card has it. */
 	public Int2IntMap withExtraQueue(Int2IntMap asked, VulkanPhysicalDevice card) {
+		try {
+			return addQueue(asked, card);
+		} catch (RuntimeException | LinkageError exception) {
+			// the game starts without it
+			queue = null;
+			LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation: no queue of its own", exception);
+			return asked;
+		}
+	}
+
+	private Int2IntMap addQueue(Int2IntMap asked, VulkanPhysicalDevice card) {
 		IntIntPair compute = card.computeQueueFamilyAndIndex();
 		// without one of its own, compute work would wait for the game's drawing
 		if (compute == null || compute.leftInt() == card.graphicsQueueFamilyAndIndex().leftInt()
@@ -130,12 +141,12 @@ public final class FrameGenModule extends Module {
 			LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation {}",
 					again ? "starts again in a moment" : "stays off until the game restarts");
 			if (!again) {
-				failSelf(problem, true);
+				giveUp("It stopped working. The log has the details.");
 			}
 			return false;
 		}
-		boolean wanted = active() && Minecraft.getInstance().level != null && ShadowCacheModule.INSTANCE.enabled()
-				&& !isInBackground();
+		boolean wanted = active() && Minecraft.getInstance().level != null && Iris.isPackInUseQuick()
+				&& (!FrameGenSwitch.FOLLOWS_SHADOW_CACHE || ShadowCacheModule.INSTANCE.enabled()) && !isInBackground();
 		if (presenter != null && (!wanted || presenter.outdated())) {
 			giveBack();
 			return false;
@@ -144,8 +155,10 @@ public final class FrameGenModule extends Module {
 			try {
 				presenter = create.apply(SlotClock.slotNanos(hertz()));
 			} catch (RuntimeException | LinkageError exception) {
-				failSelf(Objects.requireNonNullElse(exception.getMessage(), exception.toString()), true);
 				LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation stays off until the game restarts", exception);
+				giveUp(exception instanceof IllegalStateException && exception.getMessage() != null
+						? exception.getMessage()
+						: "It couldn't start (" + exception.getClass().getSimpleName() + "). The log has the details.");
 				return false;
 			}
 			presenterStart = System.nanoTime();
@@ -174,7 +187,12 @@ public final class FrameGenModule extends Module {
 	 */
 	public void onWindowImages() {
 		if (gameContexts == null && Platform.get() == Platform.WINDOWS) {
-			gameContexts = GpuContexts.ofThisProcess();
+			try {
+				gameContexts = GpuContexts.ofThisProcess();
+			} catch (RuntimeException | LinkageError exception) {
+				// then the game keeps its priority
+				LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation: the game's GPU contexts are not known", exception);
+			}
 		}
 		giveBack();
 	}
@@ -215,12 +233,50 @@ public final class FrameGenModule extends Module {
 			LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation for {} ms: {}",
 					(System.nanoTime() - presenterStart) / 1_000_000, presenter.counts());
 		} else {
-			failSelf("its thread hangs in the graphics driver", true);
+			giveUp("It hangs in the graphics driver. The log has the details.");
 			LOGGER.error(Foreshadow.LOG_PREFIX + "frame generation stays off until the game restarts: its thread hangs in"
 					+ " the graphics driver");
 		}
 		presenter = null;
 		capture = null;
+	}
+
+	private void giveUp(String reason) {
+		failSelf(reason, true);
+		ChatNotices.INSTANCE.warn(NAME + " is off until you restart the game. " + reason);
+	}
+
+	@Override
+	public void onSwitched(boolean on) {
+		// the player may choose a pack before the chat is seen
+		ChatNotices.INSTANCE.tellWhenShown(() -> on == enabled() ? answer(on, failureReason(), Iris.isPackInUseQuick())
+				: null);
+	}
+
+	/** What the chat says to the switch. */
+	static String answer(boolean on, String failure, boolean packInUse) {
+		if (!on) {
+			return NAME + " is off.";
+		}
+		if (failure != null) {
+			return NAME + " is off until you restart the game. " + failure;
+		}
+		return NAME + (packInUse ? " is on." : " is on and waits for a shader pack.");
+	}
+
+	/** One line for the player: whether it works now, and if not, why. */
+	public String status() {
+		return status(enabled(), failureReason(), Iris.isPackInUseQuick());
+	}
+
+	static String status(boolean on, String failure, boolean packInUse) {
+		if (!on) {
+			return NAME + ": off";
+		}
+		if (failure != null) {
+			return NAME + ": off. " + failure;
+		}
+		return NAME + (packInUse ? ": on" : ": waiting for a shader pack");
 	}
 
 	/** The refresh rate of the screen the window is on, or 0. */
