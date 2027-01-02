@@ -1,9 +1,6 @@
 package foreshadow.module.framegen;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 import org.lwjgl.opengl.GL33C;
@@ -32,22 +29,10 @@ final class ReaimGl {
 		}
 	}
 
-	/** In pixels. Small, because a tile is one piece of work and the GPU does many at once. */
-	private static final int TILE = 16;
-	/** In tiles. A surface that moves further than this between two poses is cut off at its front edge. */
-	private static final int REACH = 4;
-	private static final int MOST_STEPS = 32;
-	/**
-	 * Iris draws the hand into 0.4375 to 0.5625 of the depth range ({@code HandRenderer}: scale 0.125, OptiFine's
-	 * convention for packs), also when it is reversed. With the near plane at 0.05 blocks, everything else that near is
-	 * closer than 12 cm.
-	 */
-	private static final double HAND_DEPTH = 0.4375;
 	/** In a count one pixel stands for a square of this side. */
 	private static final int COUNT_STRIDE = 16;
 	private static final int CHANNELS = 4;
 	private static final double PERCENT_OF_BYTE = 100.0 / 255;
-	private static final String VERSION = "#version 330 core\n";
 	private static final String[] SAMPLERS = { "frame", "world", "depth", "guiBlack", "guiWhite", "nearest", "around" };
 	private static final int NEAREST_UNIT = 5;
 	private static final int AROUND_UNIT = 6;
@@ -80,11 +65,11 @@ final class ReaimGl {
 		vertexArray = GL33C.glGenVertexArrays();
 		nearestSampler = sampler(GL33C.GL_NEAREST);
 		linearSampler = sampler(GL33C.GL_LINEAR);
-		nearestProgram = program("nearest.frag", source("nearest.frag"));
-		reaimProgram = program("reaim.frag", source("reaim.frag") + source("reaim.glsl"));
+		nearestProgram = program("nearest.frag", "nearest.glsl");
+		reaimProgram = program("reaim.frag", "reaim.glsl");
 		nearestTexture = GL33C.glGenTextures();
 		nearestFramebuffer = GL33C.glGenFramebuffers();
-		aroundProgram = program("around.frag", source("around.frag"));
+		aroundProgram = program("around.frag", "around.glsl");
 		aroundTexture = GL33C.glGenTextures();
 		aroundFramebuffer = GL33C.glGenFramebuffers();
 		countTexture = GL33C.glGenTextures();
@@ -113,7 +98,7 @@ final class ReaimGl {
 		}
 		if (frame != tiledFrame) {
 			tiledFrame = frame;
-			GL33C.glViewport(0, 0, tiles(width), tiles(height));
+			GL33C.glViewport(0, 0, ReaimShaders.tiles(width), ReaimShaders.tiles(height));
 			GL33C.glBindFramebuffer(GL33C.GL_DRAW_FRAMEBUFFER, nearestFramebuffer);
 			GL33C.glUseProgram(nearestProgram);
 			depthUniform(nearestProgram, reaim);
@@ -175,17 +160,13 @@ final class ReaimGl {
 				reaim.depthScale());
 	}
 
-	private static int tiles(int pixels) {
-		return (pixels + TILE - 1) / TILE;
-	}
-
 	private void resize(int newWidth, int newHeight) {
 		width = newWidth;
 		height = newHeight;
 		tiledFrame = -1;
 		target(AROUND_UNIT, countTexture, countFramebuffer, GL33C.GL_RGBA8, width / COUNT_STRIDE, height / COUNT_STRIDE);
-		target(NEAREST_UNIT, nearestTexture, nearestFramebuffer, GL33C.GL_RGBA16F, tiles(width), tiles(height));
-		target(AROUND_UNIT, aroundTexture, aroundFramebuffer, GL33C.GL_RGBA16F, tiles(width), tiles(height));
+		target(NEAREST_UNIT, nearestTexture, nearestFramebuffer, GL33C.GL_RGBA16F, ReaimShaders.tiles(width), ReaimShaders.tiles(height));
+		target(AROUND_UNIT, aroundTexture, aroundFramebuffer, GL33C.GL_RGBA16F, ReaimShaders.tiles(width), ReaimShaders.tiles(height));
 		GL33C.glBindBuffer(GL33C.GL_PIXEL_PACK_BUFFER, countBuffer);
 		GL33C.glBufferData(GL33C.GL_PIXEL_PACK_BUFFER,
 				(long) (width / COUNT_STRIDE) * (height / COUNT_STRIDE) * CHANNELS, GL33C.GL_STREAM_READ);
@@ -214,11 +195,10 @@ final class ReaimGl {
 	}
 
 	/** Compiles a fragment shader with the full-screen triangle and ties its samplers to their texture units. */
-	private static int program(String fragmentFile, String fragmentSource) {
-		String constants = VERSION + "#define TILE " + TILE + "\n#define REACH " + REACH + "\n#define MOST_STEPS "
-				+ MOST_STEPS + "\n#define HAND_DEPTH " + HAND_DEPTH + "\n";
-		int vertex = shader(GL33C.GL_VERTEX_SHADER, "fullscreen.vert", source("fullscreen.vert"));
-		int fragment = shader(GL33C.GL_FRAGMENT_SHADER, fragmentFile, fragmentSource.replace(VERSION, constants));
+	private static int program(String fragmentFile, String coreFile) {
+		int vertex = shader(GL33C.GL_VERTEX_SHADER, "fullscreen.vert", ReaimShaders.source("fullscreen.vert"));
+		String fragmentSource = ReaimShaders.source(fragmentFile) + ReaimShaders.source(coreFile);
+		int fragment = shader(GL33C.GL_FRAGMENT_SHADER, fragmentFile, ReaimShaders.withConstants(fragmentSource));
 		int program = GL33C.glCreateProgram();
 		GL33C.glAttachShader(program, vertex);
 		GL33C.glAttachShader(program, fragment);
@@ -244,17 +224,6 @@ final class ReaimGl {
 			throw new IllegalStateException(file + " does not compile: " + GL33C.glGetShaderInfoLog(shader));
 		}
 		return shader;
-	}
-
-	private static String source(String file) {
-		try (InputStream stream = ReaimGl.class.getResourceAsStream("/foreshadow/shaders/" + file)) {
-			if (stream == null) {
-				throw new IllegalStateException("shaders/" + file + " is not in the jar");
-			}
-			return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-		} catch (IOException exception) {
-			throw new IllegalStateException("cannot read shaders/" + file, exception);
-		}
 	}
 
 	/** Frees everything, in the context that made it. */

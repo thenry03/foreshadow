@@ -32,8 +32,6 @@ final class OpenGlPresenter extends Presenter {
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 	private static final int WINDOW = 0;
 	private static final long NO_FENCE = 0;
-	/** A lowered priority left alone makes the screen wait about five times a second. */
-	private static final long LOWER_AGAIN_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
 	/** Between two counts of what becomes of the pixels. */
 	private static final long COUNT_NANOS = TimeUnit.SECONDS.toNanos(1);
 	/** OpenGL keeps one error of each kind; a lost context may report them for ever. */
@@ -52,9 +50,9 @@ final class OpenGlPresenter extends Presenter {
 	private final GpuTexture[] copies = new GpuTexture[FrameHandover.COPIES];
 	/** The same; null for a frame that is shown as it is. */
 	private final FrameCapture.Captured[] captured = new FrameCapture.Captured[FrameHandover.COPIES];
+	private final GlParts parts;
 	private final FrameCapture capture;
 	private final GpuContexts gameContexts;
-	private long loweredNanos;
 	// Presenter thread; the counts are read by others only after its end
 	private final SlotAim aim;
 	private int framebuffer;
@@ -74,7 +72,8 @@ final class OpenGlPresenter extends Presenter {
 	 */
 	OpenGlPresenter(int width, int height, long slotNanos, CameraPath path, GpuContexts knownContexts) {
 		super(slotNanos);
-		capture = new FrameCapture(path, this::reserveCopy);
+		parts = new GlParts();
+		capture = new FrameCapture(path, this::reserveCopy, parts);
 		aim = new SlotAim(path, slotNanos);
 		this.width = width;
 		this.height = height;
@@ -93,6 +92,7 @@ final class OpenGlPresenter extends Presenter {
 			LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}, found in {} ms", gameContexts,
 					TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
 		}
+		lower(gameContexts);
 		swapInterval = WGLEXTSwapControl.wglGetSwapIntervalEXT();
 		// both contexts must agree on this, or the colours of the window change
 		srgb = GL33C.glIsEnabled(GL33C.GL_FRAMEBUFFER_SRGB);
@@ -127,27 +127,8 @@ final class OpenGlPresenter extends Presenter {
 		return gameContexts;
 	}
 
-	/**
-	 * The game's copy of a texture keeps the write masks of the last thing drawn, and the game remembers those: opens them
-	 * for a copy and puts the real ones back.
-	 */
-	static void withOpenMasks(Runnable copy) {
-		int[] colorMask = new int[4];
-		GL33C.glGetIntegeri_v(GL33C.GL_COLOR_WRITEMASK, 0, colorMask);
-		boolean depthMask = GL33C.glGetBoolean(GL33C.GL_DEPTH_WRITEMASK);
-		GL33C.glColorMaski(0, true, true, true, true);
-		GL33C.glDepthMask(true);
-		try {
-			copy.run();
-		} finally {
-			GL33C.glColorMaski(0, colorMask[0] != 0, colorMask[1] != 0, colorMask[2] != 0, colorMask[3] != 0);
-			GL33C.glDepthMask(depthMask);
-		}
-	}
-
 	@Override
 	protected void copy(CommandEncoderBackend encoder, GpuTexture frame, FrameHandover.Copy into) {
-		lowerGame();
 		known[into.index] = into;
 		deleteFences(into);
 		int frameWidth = frame.getWidth(0);
@@ -161,32 +142,11 @@ final class OpenGlPresenter extends Presenter {
 					GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST, frame.getFormat(), frameWidth, frameHeight, 1, 1);
 		}
 		GpuTexture copy = copies[into.index];
-		withOpenMasks(() -> encoder.copyTextureToTexture(frame, copy, 0, 0, 0, 0, 0, frameWidth, frameHeight));
-		captured[into.index] = capture.finish(into.index, FrameCapture.name(copy));
+		GlParts.withOpenMasks(() -> encoder.copyTextureToTexture(frame, copy, 0, 0, 0, 0, 0, frameWidth, frameHeight));
+		captured[into.index] = capture.finish(into.index);
 		into.drawn = fence();
 		// or the other context might never see the fence pass
 		GL33C.glFlush();
-	}
-
-	private void lowerGame() {
-		long now = System.nanoTime();
-		if (loweredNanos != 0 && now - loweredNanos < LOWER_AGAIN_NANOS) {
-			return;
-		}
-		loweredNanos = now;
-		String problem = gameContexts.restore();
-		problem = problem == null ? gameContexts.lower() : problem;
-		if (problem != null) {
-			fail(problem);
-		}
-	}
-
-	@Override
-	protected void ending() {
-		String lowered = gameContexts.toString();
-		String problem = gameContexts.restore();
-		LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}, then {}", lowered,
-				problem == null ? gameContexts : problem);
 	}
 
 	@Override
@@ -279,7 +239,7 @@ final class OpenGlPresenter extends Presenter {
 	protected boolean present(FrameHandover.Copy copy, long slotStart, boolean first) {
 		// passed already, but only this and the new attachment make the copy of the other context visible here
 		GL33C.glWaitSync(copy.drawn, 0, GL33C.GL_TIMEOUT_IGNORED);
-		if (drawAimed(captured[copy.index], slotStart, first)) {
+		if (drawAimed(copy.index, slotStart, first)) {
 			aimed++;
 		} else {
 			drawPlain(copies[copy.index]);
@@ -301,7 +261,8 @@ final class OpenGlPresenter extends Presenter {
 	}
 
 	/** @return whether anything was drawn. */
-	private boolean drawAimed(FrameCapture.Captured frame, long slotStart, boolean first) {
+	private boolean drawAimed(int copy, long slotStart, boolean first) {
+		FrameCapture.Captured frame = captured[copy];
 		if (reaimGl == null || frame == null || frame.width() != width || frame.height() != height) {
 			return false;
 		}
@@ -311,7 +272,8 @@ final class OpenGlPresenter extends Presenter {
 				return false;
 			}
 			drawTimer.begin();
-			reaimGl.draw(WINDOW, width, height, frame.number(), frame.textures(), frame.gui(), reaim);
+			reaimGl.draw(WINDOW, width, height, frame.number(), parts.textures(copy, copies[copy], frame.gui()),
+					frame.gui(), reaim);
 			drawTimer.end();
 			if (slotStart - countedNanos > COUNT_NANOS) {
 				countedNanos = slotStart;
@@ -329,7 +291,7 @@ final class OpenGlPresenter extends Presenter {
 	private void drawPlain(GpuTexture source) {
 		GL33C.glBindFramebuffer(GL33C.GL_READ_FRAMEBUFFER, framebuffer);
 		GL33C.glFramebufferTexture2D(GL33C.GL_READ_FRAMEBUFFER, GL33C.GL_COLOR_ATTACHMENT0, GL33C.GL_TEXTURE_2D,
-				FrameCapture.name(source), 0);
+				GlParts.name(source), 0);
 		GL33C.glBindFramebuffer(GL33C.GL_DRAW_FRAMEBUFFER, WINDOW);
 		// where the game puts its frames
 		int shownWidth = Math.min(width, source.getWidth(0));

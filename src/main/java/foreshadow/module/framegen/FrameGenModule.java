@@ -7,6 +7,7 @@ import java.util.function.LongFunction;
 
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.backend.api.CommandEncoderBackend;
+import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanPhysicalDevice;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
@@ -17,6 +18,7 @@ import org.lwjgl.sdl.SDLVideo;
 import org.lwjgl.sdl.SDLVulkan;
 import org.lwjgl.sdl.SDL_DisplayMode;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.Platform;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkQueueFamilyProperties;
 import org.slf4j.Logger;
@@ -29,8 +31,8 @@ import foreshadow.module.Module;
 import foreshadow.module.shadowcache.ShadowCacheModule;
 
 /**
- * Experiment, not a feature yet: shows the last frame again between the real ones, with OpenGL as seen from where the
- * camera is by then, to see how evenly that can be done and what it costs. In a world it follows the switch of the shadow
+ * Experiment, not a feature yet: shows the last frame again between the real ones, as seen from where the camera is by
+ * then, to see how evenly that can be done and what it costs. In a world it follows the switch of the shadow
  * cache, so that the benchmark can turn it on and off, and the log has the counts. Only with {@link FrameGenSwitch}.
  */
 public final class FrameGenModule extends Module {
@@ -87,7 +89,7 @@ public final class FrameGenModule extends Module {
 		return presenter != null;
 	}
 
-	/** What captures the game's frames while the presenter thread has the window, or null with Vulkan. */
+	/** What captures the game's frames while the presenter thread has the window, or null if they are only repeated. */
 	public FrameCapture capture() {
 		return capture;
 	}
@@ -100,16 +102,17 @@ public final class FrameGenModule extends Module {
 
 	/** Between two frames, while the presenter thread has the window. */
 	public void onFrameStart() {
-		if (isMinimised()) {
-			// nobody sees anything, and the game no longer asks for the window
+		if (isInBackground()) {
+			// minimised, the game no longer even asks for the window
 			giveBack();
 		} else if (capture != null) {
 			capture.onFrameStart();
 		}
 	}
 
-	private static boolean isMinimised() {
-		return Minecraft.getInstance().getWindow().isIconified();
+	/** Then the graphics card is for the other programs. */
+	private static boolean isInBackground() {
+		return !Minecraft.getInstance().isWindowActive() || Minecraft.getInstance().getWindow().isIconified();
 	}
 
 	/**
@@ -132,7 +135,7 @@ public final class FrameGenModule extends Module {
 			return false;
 		}
 		boolean wanted = active() && Minecraft.getInstance().level != null && ShadowCacheModule.INSTANCE.enabled()
-				&& !isMinimised();
+				&& !isInBackground();
 		if (presenter != null && (!wanted || presenter.outdated())) {
 			giveBack();
 			return false;
@@ -158,7 +161,22 @@ public final class FrameGenModule extends Module {
 		if (queue == null) {
 			throw new IllegalStateException("This graphics card has no free compute queue.");
 		}
-		return new VulkanPresenter(device, window, queue, gameCount, slotNanos);
+		path.clear();
+		VulkanPresenter made = new VulkanPresenter(device, window, queue, gameCount, slotNanos, path,
+				Minecraft.getInstance().gameRenderer.mainRenderTarget(), gameContexts);
+		capture = made.capture();
+		return made;
+	}
+
+	/**
+	 * With Vulkan, the game is about to make the images of its window. Before the first ones the graphics driver has only
+	 * made what draws: what shows the images comes with them and must keep its priority.
+	 */
+	public void onWindowImages() {
+		if (gameContexts == null && Platform.get() == Platform.WINDOWS) {
+			gameContexts = GpuContexts.ofThisProcess();
+		}
+		giveBack();
 	}
 
 	public Presenter withOpenGl(int width, int height, long slotNanos) {
@@ -167,6 +185,13 @@ public final class FrameGenModule extends Module {
 		gameContexts = made.gameContexts();
 		capture = made.capture();
 		return made;
+	}
+
+	/** With Vulkan, the game has recorded another render pass. */
+	public void onPassEnd(VulkanCommandEncoder encoder) {
+		if (presenter instanceof VulkanPresenter vulkan) {
+			vulkan.cut(encoder);
+		}
 	}
 
 	public void onBlit(CommandEncoderBackend encoder, GpuTexture frame) {

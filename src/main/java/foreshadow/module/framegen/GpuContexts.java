@@ -3,6 +3,7 @@ package foreshadow.module.framegen;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
@@ -33,6 +34,8 @@ final class GpuContexts {
 	/** Both functions take one struct: the handle, then the priority. */
 	private static final int STRUCT_BYTES = 2 * Integer.BYTES;
 	private static final int STATUS_SUCCESS = 0;
+	/** A lowered priority left alone makes the screen wait about five times a second. */
+	private static final long LOWER_AGAIN_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
 
 	/** The two calls of Windows. */
 	interface Scheduler {
@@ -47,6 +50,8 @@ final class GpuContexts {
 	/** Every context that is still there, with the priority it had when found. */
 	private final Map<Integer, Integer> found;
 	private boolean oneIsGone;
+	private boolean lowered;
+	private long loweredNanos;
 
 	GpuContexts(Scheduler scheduler, Map<Integer, Integer> found) {
 		this.scheduler = scheduler;
@@ -84,12 +89,25 @@ final class GpuContexts {
 		return problem == null && found.isEmpty() ? "no GPU context of the game was found" : problem;
 	}
 
+	/** To be called in every frame: lowers them, and sets that again from time to time. Returns as {@link #lower()}. */
+	String keepLowered(long now) {
+		if (lowered && now - loweredNanos < LOWER_AGAIN_NANOS) {
+			return null;
+		}
+		String problem = restore();
+		problem = problem == null ? lower() : problem;
+		lowered = true;
+		loweredNanos = now;
+		return problem;
+	}
+
 	/**
 	 * Gives every context back the priority it was found with.
 	 *
 	 * @return null, or the first refusal; the others were changed all the same.
 	 */
 	String restore() {
+		lowered = false;
 		return set(found::get);
 	}
 

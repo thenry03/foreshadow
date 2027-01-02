@@ -91,11 +91,8 @@ public abstract class FrameGenSurfaceMixin {
 	@Inject(method = "configure(Lcom/mojang/renderpearl/api/device/GpuSurface$Configuration;)V", at = @At("HEAD"),
 			require = 0)
 	private void foreshadow$frameGenConfigure(GpuSurface.Configuration configuration, CallbackInfo callback) {
-		if (!FrameGenModule.INSTANCE.presenting()) {
-			return;
-		}
 		HookCatalog.FRAME_GEN_CONFIGURE.hit();
-		FrameGenModule.INSTANCE.giveBack();
+		FrameGenModule.INSTANCE.onWindowImages();
 	}
 
 	@Inject(method = "close()V", at = @At("HEAD"), require = 0)

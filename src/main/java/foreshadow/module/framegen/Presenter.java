@@ -33,6 +33,8 @@ public abstract class Presenter {
 	private final long slotNanos;
 
 	// Render thread
+	/** The game's, whose priority is lowered while this presenter lives; null for none. */
+	private GpuContexts gameContexts;
 	private FrameHandover.Copy reserved;
 	private FrameHandover.Copy writing;
 	private long frames;
@@ -60,8 +62,19 @@ public abstract class Presenter {
 	/** Copies the finished frame and sets {@code into.drawn} to the mark at which the GPU has done that. */
 	protected abstract void copy(CommandEncoderBackend encoder, GpuTexture frame, FrameHandover.Copy into);
 
-	/** The thread will be stopped. Also called if it then hangs, so here goes what the game can't be left with. */
-	protected void ending() {
+	/** Lets this presenter's work go ahead of the game's. */
+	protected final void lower(GpuContexts contexts) {
+		gameContexts = contexts;
+	}
+
+	private void restorePriority() {
+		if (gameContexts == null) {
+			return;
+		}
+		String lowered = gameContexts.toString();
+		String problem = gameContexts.restore();
+		LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}, then {}", lowered,
+				problem == null ? gameContexts : problem);
 	}
 
 	/** Frees everything, after the end of the presenter thread. */
@@ -152,6 +165,10 @@ public abstract class Presenter {
 				framesWithoutCopy++;
 				return;
 			}
+			String problem = gameContexts == null ? null : gameContexts.keepLowered(System.nanoTime());
+			if (problem != null) {
+				fail(problem);
+			}
 			copy(encoder, frame, into);
 			writing = into;
 		} catch (RuntimeException | LinkageError exception) {
@@ -187,7 +204,8 @@ public abstract class Presenter {
 	 */
 	final boolean stop() {
 		try {
-			ending();
+			// first, so that the game is not left with it if the thread hangs
+			restorePriority();
 			stopping = true;
 			thread.join(STOP_TIMEOUT_MILLIS);
 			if (thread.isAlive()) {

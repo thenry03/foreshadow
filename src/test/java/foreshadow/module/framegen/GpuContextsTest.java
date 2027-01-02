@@ -60,6 +60,22 @@ class GpuContextsTest {
 	}
 
 	@Test
+	void theyAreLoweredAgainTenTimesASecond() {
+		long milli = 1_000_000;
+		assertNull(contexts.keepLowered(5 * milli));
+		assertEquals(Map.of(64, -7, 128, -7), windows);
+		windows.put(64, 0);
+		assertNull(contexts.keepLowered(104 * milli));
+		assertEquals(0, windows.get(64));
+		assertNull(contexts.keepLowered(105 * milli));
+		assertEquals(Map.of(64, -7, 128, -7), windows);
+		// and at once after they had their own again
+		contexts.restore();
+		assertNull(contexts.keepLowered(106 * milli));
+		assertEquals(Map.of(64, -7, 128, -7), windows);
+	}
+
+	@Test
 	void aRefusalIsReportedAndTheOthersAreStillChanged() {
 		refused = 64;
 		assertTrue(contexts.lower().contains("0xc000000d"));

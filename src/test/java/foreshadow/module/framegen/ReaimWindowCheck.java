@@ -71,6 +71,8 @@ final class ReaimWindowCheck {
 	private static final double MOST_HALOS = 0.2;
 	/** For a fast step aside: 2.36 with lines of the poles' colour in the background they hid. */
 	private static final double MOST_AT_POLES = 2.2;
+	/** In percent of all pixels: where rounding sends the two versions to different sides of an edge. */
+	private static final double MOST_UNLIKE = 0.1;
 	/** Around the thin poles in the picture, above the near box and away from the hand. */
 	private static final int POLES_LEFT = 200;
 	private static final int POLES_RIGHT = 1300;
@@ -191,7 +193,8 @@ final class ReaimWindowCheck {
 			throw new IllegalStateException(SDLError.SDL_GetError());
 		}
 		GL.createCapabilities();
-		System.out.println(GL33C.glGetString(GL33C.GL_RENDERER) + ", " + WIDTH + "x" + HEIGHT);
+		String renderer = GL33C.glGetString(GL33C.GL_RENDERER);
+		System.out.println(renderer + ", " + WIDTH + "x" + HEIGHT);
 		makeTargets();
 		System.out.printf(Locale.ROOT, "copy of a picture %.3f ms, of the depth %.3f ms%n", millis(() -> {
 			GL33C.glBindFramebuffer(GL33C.GL_READ_FRAMEBUFFER, framebuffers[WORLD]);
@@ -217,6 +220,9 @@ final class ReaimWindowCheck {
 		boolean besideFits = false;
 		boolean edgeFits = false;
 		boolean cleanAtOutlines = true;
+		boolean twinFits = true;
+		ReaimVulkanTwin[] twins = { new ReaimVulkanTwin(renderer, WIDTH, HEIGHT, false),
+				new ReaimVulkanTwin(renderer, WIDTH, HEIGHT, true) };
 		// in steps that leave numbers below it for the timed draws
 		long frame = 0;
 		for (Motion motion : motions) {
@@ -254,12 +260,21 @@ final class ReaimWindowCheck {
 			drawFromSecondContext(source, reaim);
 			require(SDLVideo.SDL_GL_MakeCurrent(window, context));
 			sameFromSecond &= Arrays.equals(aimed, read(4));
+			List<byte[]> pictures = List.of(unchanged, read(WORLD), readDepth(), read(GUI_BLACK), read(GUI_WHITE));
+			String[] likeness = new String[twins.length];
+			for (int i = 0; i < twins.length; i++) {
+				byte[] twin = twins[i].draw(pictures, i == 1, reaim);
+				double unlike = percentUnlike(aimed, twin);
+				twinFits &= motion.name.equals("none") ? Arrays.equals(aimed, twin) : unlike < MOST_UNLIKE;
+				likeness[i] = String.format(Locale.ROOT, "%s, more than 1 off %.3f %%", difference(aimed, twin), unlike);
+			}
 			drawScene(5, FRAME, wanted, false);
 			byte[] truth = read(5);
 			stillIsExact |= motion.name.equals("none") && Arrays.equals(aimed, truth);
 			System.out.printf(Locale.ROOT, "%-14s re-aimed %s | unchanged %s | %.3f ms, as a new frame %.3f%n", motion.name,
 					difference(aimed, truth), difference(unchanged, truth), again, first);
 			System.out.printf(Locale.ROOT, "%14s %s%n", "", shares);
+			System.out.printf(Locale.ROOT, "%14s Vulkan against OpenGL: %s | as BGRA: %s%n", "", likeness[0], likeness[1]);
 			for (int target = WORLD; target <= GUI_WHITE; target++) {
 				drawScene(target, target, captured, true, HAND_COLOURS[1]);
 			}
@@ -289,14 +304,18 @@ final class ReaimWindowCheck {
 		boolean timerFits = timerFits();
 		reaimGl.delete();
 		int error = GL33C.glGetError();
+		System.out.printf(Locale.ROOT, "Vulkan on %s: %.3f ms, as a new frame %.3f%n", twins[0].card, twins[0].againMillis(),
+				twins[0].asNewMillis());
 		System.out.println("without motion identical: " + stillIsExact + ", from the second context the same: "
 				+ sameFromSecond + ", shares as expected: " + sharesFit + ", most pixels taken from the hand: " + mostLeaks
 				+ ", every motion " + (allFit ? "right" : "WRONG")
 				+ ", beside the hand " + (besideFits ? "right" : "WRONG") + ", edge " + (edgeFits ? "right" : "WRONG")
-				+ ", outlines " + (cleanAtOutlines ? "right" : "WRONG") + ", timer " + (timerFits ? "right" : "WRONG") + ", GL error " + error);
+				+ ", outlines " + (cleanAtOutlines ? "right" : "WRONG") + ", timer " + (timerFits ? "right" : "WRONG")
+				+ ", Vulkan " + (twinFits ? "right" : "WRONG") + ", GL error " + error);
 		SDLVideo.SDL_DestroyWindow(window);
 		SDLInit.SDL_Quit();
-		boolean pictureFits = allFit && mostLeaks <= MOST_LEAKS && besideFits && edgeFits && cleanAtOutlines && timerFits;
+		boolean pictureFits = allFit && mostLeaks <= MOST_LEAKS && besideFits && edgeFits && cleanAtOutlines && timerFits
+				&& twinFits;
 		System.exit(stillIsExact && sameFromSecond && sharesFit && pictureFits && error == GL33C.GL_NO_ERROR ? 0 : 1);
 	}
 
@@ -476,6 +495,26 @@ final class ReaimWindowCheck {
 		} finally {
 			MemoryUtil.memFree(buffer);
 		}
+	}
+
+	/** Top of the range 1, as the game keeps it. */
+	private static byte[] readDepth() {
+		ByteBuffer buffer = MemoryUtil.memAlloc(WIDTH * HEIGHT * Float.BYTES);
+		try {
+			GL33C.glBindFramebuffer(GL33C.GL_READ_FRAMEBUFFER, depthFramebuffer);
+			GL33C.glReadPixels(0, 0, WIDTH, HEIGHT, GL33C.GL_DEPTH_COMPONENT, GL33C.GL_FLOAT, buffer);
+			byte[] depths = new byte[buffer.capacity()];
+			buffer.get(0, depths);
+			return depths;
+		} finally {
+			MemoryUtil.memFree(buffer);
+		}
+	}
+
+	private static double percentUnlike(byte[] one, byte[] other) {
+		return 100.0 * IntStream.range(0, WIDTH * HEIGHT).filter(i -> IntStream.range(0, 3)
+				.anyMatch(channel -> Math.abs((one[i * 4 + channel] & 0xff) - (other[i * 4 + channel] & 0xff)) > 1))
+				.count() / (WIDTH * HEIGHT);
 	}
 
 	private static String difference(byte[] one, byte[] other) {

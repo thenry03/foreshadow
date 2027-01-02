@@ -18,6 +18,10 @@ uniform int stride;
 
 out vec4 color;
 
+vec4 frameAt(ivec2 at) {
+	return texelFetch(frame, at, 0);
+}
+
 vec4 reaimed(ivec2 here, out vec4 fate);
 
 void main() {

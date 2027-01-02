@@ -1,6 +1,6 @@
 // A captured frame, seen from another pose: from the place of a pixel to its colour (Reaim.java has the maths). Hand and
 // GUI stay where they are. Nothing here belongs to one kind of shader: the textures and uniforms come from the file in
-// front (reaim.frag), TILE, HAND_DEPTH and MOST_STEPS from ReaimGl
+// front (reaim.frag, reaim.comp), TILE, HAND_DEPTH and MOST_STEPS from ReaimShaders
 
 const float HAND = -1.0;
 // closer than this to the middle of its own pixel, a pixel has not moved: no filter may touch it
@@ -179,7 +179,7 @@ vec4 reaimed(ivec2 here, out vec4 fate) {
 	size = textureSize(depth, 0);
 	fate = vec4(0.0);
 	vec2 middle = vec2(here) + 0.5;
-	vec4 shown = texelFetch(frame, here, 0);
+	vec4 shown = frameAt(here);
 	float surface = surfaceAt(middle);
 	fate.r = surface == HAND ? 1.0 : 0.0;
 	fate.g = surface == 0.0 ? 1.0 : 0.0;

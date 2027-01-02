@@ -1,0 +1,61 @@
+#version 450
+
+// With Vulkan. ReaimVk puts nearest.glsl, around.glsl or reaim.glsl behind this file, and NEAREST, AROUND or PICTURE in
+// front for which of the three it is; BGRA if the window keeps its colours in that order
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D frame;     // what these are: reaim.frag. This one has its top row first, as the
+                                                 // window needs it, all others have the bottom row first
+layout(binding = 1) uniform sampler2D world;
+layout(binding = 2) uniform sampler2D depth;
+layout(binding = 3) uniform sampler2D guiBlack;
+layout(binding = 4) uniform sampler2D guiWhite;
+layout(binding = 5) uniform sampler2D nearest;
+layout(binding = 6) uniform sampler2D around;
+layout(binding = 7, rgba16f) writeonly uniform image2D nearestTiles;
+layout(binding = 8, rgba16f) writeonly uniform image2D aroundTiles;
+layout(binding = 9, rgba8) writeonly uniform image2D picture;
+
+layout(push_constant) uniform Aim {
+	mat3 homography;
+	vec3 translation;
+	int guiDrawn;
+	vec2 depthToNearness;
+};
+#define gui (guiDrawn != 0)
+
+vec4 frameAt(ivec2 at) {
+	return texelFetch(frame, ivec2(at.x, textureSize(frame, 0).y - 1 - at.y), 0);
+}
+
+vec3 frameBetween(vec2 corner) {
+	return textureLod(frame, vec2(corner.x, 1.0 - corner.y), 0.0).rgb;
+}
+
+vec4 tileOf(ivec2 place);
+vec4 aroundTile(ivec2 here);
+vec4 reaimed(ivec2 here, out vec4 fate);
+
+void main() {
+	ivec2 here = ivec2(gl_GlobalInvocationID.xy);
+#if defined NEAREST
+	if (all(lessThan(here, imageSize(nearestTiles)))) {
+		imageStore(nearestTiles, here, tileOf(here));
+	}
+#elif defined AROUND
+	if (all(lessThan(here, imageSize(aroundTiles)))) {
+		imageStore(aroundTiles, here, aroundTile(here));
+	}
+#else
+	ivec2 extent = imageSize(picture);
+	if (all(lessThan(here, extent))) {
+		vec4 fate;
+		vec4 color = reaimed(here, fate);
+#ifdef BGRA
+		color = color.bgra;
+#endif
+		imageStore(picture, ivec2(here.x, extent.y - 1 - here.y), color);
+	}
+#endif
+}

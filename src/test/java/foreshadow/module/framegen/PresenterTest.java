@@ -1,7 +1,9 @@
 package foreshadow.module.framegen;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -34,8 +36,23 @@ class PresenterTest {
 		boolean gpuBusy;
 		long frame;
 
+		/** The game's only context and its priority. */
+		final Map<Integer, Integer> priorities = new ConcurrentHashMap<>(Map.of(64, 0));
+
 		FakePresenter() {
 			super(SLOT_NANOS);
+			lower(new GpuContexts(new GpuContexts.Scheduler() {
+				@Override
+				public Integer priority(int handle) {
+					return priorities.get(handle);
+				}
+
+				@Override
+				public int setPriority(int handle, int priority) {
+					priorities.put(handle, priority);
+					return 0;
+				}
+			}, Map.of(64, 0)));
 		}
 
 		@Override
@@ -94,11 +111,6 @@ class PresenterTest {
 		}
 
 		@Override
-		protected void ending() {
-			calls.add("ending");
-		}
-
-		@Override
 		protected void free() {
 			calls.add("free");
 		}
@@ -118,7 +130,7 @@ class PresenterTest {
 		assertTrue(presenter.stop());
 		int count = presenter.shown.size();
 		assertEquals(List.of(1L), presenter.shown.stream().distinct().toList());
-		assertEquals(List.of("attach", "ending", "detach", "free"), presenter.calls);
+		assertEquals(List.of("attach", "detach", "free"), presenter.calls);
 		Thread.sleep(20);
 		assertEquals(count, presenter.shown.size());
 		assertNull(presenter.failure());
@@ -182,7 +194,7 @@ class PresenterTest {
 		}
 		presenter.stop();
 		assertEquals("java.lang.IllegalStateException: no more", presenter.failure());
-		assertEquals(Set.of("attach", "detach", "ending", "free"), Set.copyOf(presenter.calls));
+		assertEquals(Set.of("attach", "detach", "free"), Set.copyOf(presenter.calls));
 		assertEquals("free", presenter.calls.getLast());
 	}
 
@@ -215,7 +227,7 @@ class PresenterTest {
 		presenter.frame();
 		presenter.stop();
 		assertEquals("refused", presenter.failure());
-		assertEquals(List.of("attach", "detach", "ending", "free"), presenter.calls);
+		assertEquals(List.of("attach", "detach", "free"), presenter.calls);
 	}
 
 	@Test
@@ -238,9 +250,11 @@ class PresenterTest {
 		presenter.start();
 		presenter.frame();
 		assertTrue(presenter.enough.await(5, TimeUnit.SECONDS));
+		assertEquals(-7, presenter.priorities.get(64));
 		assertFalse(presenter.stop());
+		assertEquals(0, presenter.priorities.get(64));
 		// what the thread may still use is not freed
-		assertEquals(List.of("attach", "ending"), presenter.calls);
+		assertEquals(List.of("attach"), presenter.calls);
 		presenter.hang.countDown();
 	}
 }
