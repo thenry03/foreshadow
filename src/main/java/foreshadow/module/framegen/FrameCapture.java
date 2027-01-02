@@ -90,7 +90,14 @@ public final class FrameCapture {
 		if (!frameStarted) {
 			return;
 		}
-		Minecraft minecraft = Minecraft.getInstance();
+		try {
+			takePose(Minecraft.getInstance());
+		} catch (RuntimeException exception) {
+			stop(exception);
+		}
+	}
+
+	private void takePose(Minecraft minecraft) {
 		Vec3 position = minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.pos;
 		CapturedRenderingState matrices = CapturedRenderingState.INSTANCE;
 		CameraPose seen = CameraPose.seen(frameNanos, new Vector3d(position.x, position.y, position.z),
@@ -105,11 +112,11 @@ public final class FrameCapture {
 				|| !minecraft.options.getCameraType().isFirstPerson()) {
 			return;
 		}
-		copy = reserveCopy.getAsInt();
-		if (copy == Presenter.NO_COPY) {
-			return;
-		}
 		try {
+			copy = reserveCopy.getAsInt();
+			if (copy == Presenter.NO_COPY) {
+				return;
+			}
 			RenderTarget main = main();
 			RenderTarget world = target(worlds, main.getDepthTexture().getFormat());
 			timed(depthTimer, () -> OpenGlPresenter.withOpenMasks(() -> world.copyDepthFrom(main)));

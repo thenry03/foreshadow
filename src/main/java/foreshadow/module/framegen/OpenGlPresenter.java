@@ -69,9 +69,10 @@ final class OpenGlPresenter extends Presenter {
 	/**
 	 * Render thread, with the game's context current on its window.
 	 *
+	 * @param knownContexts {@link #gameContexts()} of the presenter before, or null.
 	 * @throws IllegalStateException if this is not possible here.
 	 */
-	OpenGlPresenter(int width, int height, long slotNanos, CameraPath path) {
+	OpenGlPresenter(int width, int height, long slotNanos, CameraPath path, GpuContexts knownContexts) {
 		super(slotNanos);
 		capture = new FrameCapture(path, this::reserveCopy);
 		aim = new SlotAim(path, slotNanos);
@@ -83,11 +84,15 @@ final class OpenGlPresenter extends Presenter {
 		long gameContext = WGL.wglGetCurrentContext(null);
 		require(deviceContext != 0 && gameContext != 0 && GL.getCapabilitiesWGL().WGL_ARB_create_context_profile
 				&& GL.getCapabilitiesWGL().WGL_EXT_swap_control, "The graphics driver can't share the window.");
-		// before there is a second context: that one keeps its priority
-		long start = System.nanoTime();
-		gameContexts = GpuContexts.ofThisProcess();
-		LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}, found in {} ms", gameContexts,
-				TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+		if (knownContexts != null && knownContexts.allThere()) {
+			gameContexts = knownContexts;
+		} else {
+			// slow, and before there is a second context: that one keeps its priority
+			long start = System.nanoTime();
+			gameContexts = GpuContexts.ofThisProcess();
+			LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}, found in {} ms", gameContexts,
+					TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+		}
 		swapInterval = WGLEXTSwapControl.wglGetSwapIntervalEXT();
 		// both contexts must agree on this, or the colours of the window change
 		srgb = GL33C.glIsEnabled(GL33C.GL_FRAMEBUFFER_SRGB);
@@ -116,6 +121,10 @@ final class OpenGlPresenter extends Presenter {
 
 	FrameCapture capture() {
 		return capture;
+	}
+
+	GpuContexts gameContexts() {
+		return gameContexts;
 	}
 
 	/**
@@ -173,11 +182,15 @@ final class OpenGlPresenter extends Presenter {
 	}
 
 	@Override
-	protected void free() {
+	protected void ending() {
 		String lowered = gameContexts.toString();
 		String problem = gameContexts.restore();
 		LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}, then {}", lowered,
 				problem == null ? gameContexts : problem);
+	}
+
+	@Override
+	protected void free() {
 		WGL.wglDeleteContext(null, context);
 		for (int i = 0; i < copies.length; i++) {
 			if (copies[i] != null) {

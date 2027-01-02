@@ -16,9 +16,6 @@ public abstract class FrameGenPhysicalDeviceMixin {
 	@Inject(method = "queueFamilyCreateInfoMap()Lit/unimi/dsi/fastutil/ints/Int2IntMap;", at = @At("RETURN"),
 			cancellable = true, require = 0)
 	private void foreshadow$frameGenQueue(CallbackInfoReturnable<Int2IntMap> callback) {
-		if (!FrameGenModule.REQUESTED) {
-			return;
-		}
 		HookCatalog.FRAME_GEN_QUEUE.hit();
 		callback.setReturnValue(FrameGenModule.INSTANCE.withExtraQueue(callback.getReturnValue(),
 				(VulkanPhysicalDevice) (Object) this));

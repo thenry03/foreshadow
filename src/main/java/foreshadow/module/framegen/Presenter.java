@@ -22,6 +22,7 @@ public abstract class Presenter {
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 	private static final long ROOM_TIMEOUT_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
 	private static final long ATTACH_TIMEOUT_SECONDS = 5;
+	private static final long STOP_TIMEOUT_MILLIS = 2000;
 	/** The end of a wait is spent watching the clock: a timer returns late. */
 	private static final long SPIN_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 	private static final double LATE_SLOTS = 1.2;
@@ -58,6 +59,10 @@ public abstract class Presenter {
 
 	/** Copies the finished frame and sets {@code into.drawn} to the mark at which the GPU has done that. */
 	protected abstract void copy(CommandEncoderBackend encoder, GpuTexture frame, FrameHandover.Copy into);
+
+	/** The thread will be stopped. Also called if it then hangs, so here goes what the game can't be left with. */
+	protected void ending() {
+	}
 
 	/** Frees everything, after the end of the presenter thread. */
 	protected abstract void free();
@@ -135,14 +140,28 @@ public abstract class Presenter {
 
 	/** In place of the game's copy into the window. */
 	final void copyFrame(CommandEncoderBackend encoder, GpuTexture frame) {
-		frames++;
-		writing = reserved == null ? handover.beginWrite(this::isShown) : reserved;
-		reserved = null;
-		if (writing == null) {
-			framesWithoutCopy++;
-		} else {
-			copy(encoder, frame, writing);
+		// the game takes the window back before its next frame
+		if (failure != null) {
+			return;
 		}
+		frames++;
+		try {
+			FrameHandover.Copy into = reserved == null ? handover.beginWrite(this::isShown) : reserved;
+			reserved = null;
+			if (into == null) {
+				framesWithoutCopy++;
+				return;
+			}
+			copy(encoder, frame, into);
+			writing = into;
+		} catch (RuntimeException | LinkageError exception) {
+			fail("a frame could not be copied", exception);
+		}
+	}
+
+	private void fail(String what, Throwable exception) {
+		LOGGER.error(Foreshadow.LOG_PREFIX + "frame generation: {}", what, exception);
+		failure = exception.toString();
 	}
 
 	/** In place of the game's present, after its submission. */
@@ -152,23 +171,41 @@ public abstract class Presenter {
 		}
 		writing = null;
 		handover.handOver();
-		if (!handover.awaitRoom(this::isDrawn, () -> failure == null && !outdated, ROOM_TIMEOUT_NANOS)) {
-			failure = "no frame was shown for " + TimeUnit.NANOSECONDS.toMillis(ROOM_TIMEOUT_NANOS) + " ms";
+		try {
+			if (!handover.awaitRoom(this::isDrawn, () -> failure == null && !outdated, ROOM_TIMEOUT_NANOS)) {
+				failure = "no frame was shown for " + TimeUnit.NANOSECONDS.toMillis(ROOM_TIMEOUT_NANOS) + " ms";
+			}
+		} catch (RuntimeException | LinkageError exception) {
+			fail("the presenter thread could not be waited for", exception);
 		}
 	}
 
-	/** Ends the thread and gives the window back to the game. */
-	final void stop() {
-		stopping = true;
+	/**
+	 * Ends the thread and gives the window back to the game.
+	 *
+	 * @return false if the thread hangs in the graphics driver. It is left behind then, with all it may still use.
+	 */
+	final boolean stop() {
 		try {
-			thread.join();
+			ending();
+			stopping = true;
+			thread.join(STOP_TIMEOUT_MILLIS);
+			if (thread.isAlive()) {
+				return false;
+			}
+			free();
 		} catch (InterruptedException exception) {
 			Thread.currentThread().interrupt();
+			return false;
+		} catch (RuntimeException | LinkageError exception) {
+			fail("not everything could be freed", exception);
+		} finally {
+			stopping = true;
 		}
-		free();
+		return true;
 	}
 
-	/** After {@link #stop()}. */
+	/** After a {@link #stop()} that ended the thread. */
 	String counts() {
 		return frames + " frames drawn, " + presents + " shown, " + late + " of them late, " + handover.skipped()
 				+ " skipped, " + framesWithoutCopy + " without a copy, longest gap " + longestGapNanos / 1000 + " us; "

@@ -1,6 +1,7 @@
 package foreshadow.module.framegen;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -27,7 +28,10 @@ class PresenterTest {
 		final List<String> calls = new CopyOnWriteArrayList<>();
 		final CountDownLatch enough = new CountDownLatch(3);
 		RuntimeException broken;
+		RuntimeException brokenCopy;
+		volatile CountDownLatch hang;
 		boolean windowGone;
+		boolean gpuBusy;
 		long frame;
 
 		FakePresenter() {
@@ -38,11 +42,14 @@ class PresenterTest {
 		protected void copy(CommandEncoderBackend encoder, GpuTexture picture, FrameHandover.Copy into) {
 			into.drawn = ++frame;
 			written.add(into.index);
+			if (brokenCopy != null) {
+				throw brokenCopy;
+			}
 		}
 
 		@Override
 		protected boolean isDrawn(long mark) {
-			return true;
+			return !gpuBusy;
 		}
 
 		@Override
@@ -69,12 +76,26 @@ class PresenterTest {
 			if (windowGone) {
 				outdate();
 			}
+			if (hang != null) {
+				enough.countDown();
+				enough.countDown();
+				try {
+					hang.await();
+				} catch (InterruptedException exception) {
+					throw new IllegalStateException(exception);
+				}
+			}
 			return true;
 		}
 
 		@Override
 		protected void detach() {
 			calls.add("detach");
+		}
+
+		@Override
+		protected void ending() {
+			calls.add("ending");
 		}
 
 		@Override
@@ -94,10 +115,10 @@ class PresenterTest {
 		presenter.start();
 		presenter.frame();
 		assertTrue(presenter.enough.await(5, TimeUnit.SECONDS));
-		presenter.stop();
+		assertTrue(presenter.stop());
 		int count = presenter.shown.size();
 		assertEquals(List.of(1L), presenter.shown.stream().distinct().toList());
-		assertEquals(List.of("attach", "detach", "free"), presenter.calls);
+		assertEquals(List.of("attach", "ending", "detach", "free"), presenter.calls);
 		Thread.sleep(20);
 		assertEquals(count, presenter.shown.size());
 		assertNull(presenter.failure());
@@ -137,6 +158,8 @@ class PresenterTest {
 	@Test
 	void aReservedFrameThatIsNeverBlittedLosesNoCopy() {
 		FakePresenter presenter = new FakePresenter();
+		// then the game does not wait for the presenter
+		presenter.gpuBusy = true;
 		for (int i = 0; i < 2 * FrameHandover.COPIES; i++) {
 			assertNotEquals(Presenter.NO_COPY, presenter.reserveCopy());
 			// a present without a blit has nothing to hand over
@@ -159,7 +182,8 @@ class PresenterTest {
 		}
 		presenter.stop();
 		assertEquals("java.lang.IllegalStateException: no more", presenter.failure());
-		assertEquals(List.of("attach", "detach", "free"), presenter.calls);
+		assertEquals(Set.of("attach", "detach", "ending", "free"), Set.copyOf(presenter.calls));
+		assertEquals("free", presenter.calls.getLast());
 	}
 
 	@Test
@@ -179,13 +203,44 @@ class PresenterTest {
 	}
 
 	@Test
-	void aProblemOfTheCopyEndsItToo() {
+	void aProblemOfTheCopyEndsItToo() throws InterruptedException {
 		FakePresenter presenter = new FakePresenter();
 		presenter.start();
 		presenter.fail("refused");
+		// by itself, before anybody stops it
+		for (int i = 0; i < 500 && !presenter.calls.contains("detach"); i++) {
+			Thread.sleep(10);
+		}
+		assertEquals(List.of("attach", "detach"), presenter.calls);
 		presenter.frame();
 		presenter.stop();
 		assertEquals("refused", presenter.failure());
-		assertEquals(List.of("attach", "detach", "free"), presenter.calls);
+		assertEquals(List.of("attach", "detach", "ending", "free"), presenter.calls);
+	}
+
+	@Test
+	void anErrorInTheCopyDoesNotReachTheGame() {
+		FakePresenter presenter = new FakePresenter();
+		presenter.brokenCopy = new IllegalStateException("out of memory");
+		presenter.start();
+		presenter.frame();
+		presenter.frame();
+		assertTrue(presenter.stop());
+		assertEquals("java.lang.IllegalStateException: out of memory", presenter.failure());
+		assertEquals(List.of(), presenter.shown);
+		assertEquals(1, presenter.written.size());
+	}
+
+	@Test
+	void theGameDoesNotWaitForEverForAThreadThatHangs() throws InterruptedException {
+		FakePresenter presenter = new FakePresenter();
+		presenter.hang = new CountDownLatch(1);
+		presenter.start();
+		presenter.frame();
+		assertTrue(presenter.enough.await(5, TimeUnit.SECONDS));
+		assertFalse(presenter.stop());
+		// what the thread may still use is not freed
+		assertEquals(List.of("attach", "ending"), presenter.calls);
+		presenter.hang.countDown();
 	}
 }

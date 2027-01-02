@@ -2,7 +2,7 @@ package foreshadow.module.framegen;
 
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
-import java.nio.file.Files;
+import java.util.Objects;
 import java.util.function.LongFunction;
 
 import com.mojang.renderpearl.api.textures.GpuTexture;
@@ -11,7 +11,6 @@ import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanPhysicalDevice;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.IntIntPair;
-import net.fabricmc.loader.api.FabricLoader;
 import net.irisshaders.iris.Iris;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.sdl.SDLVideo;
@@ -32,19 +31,17 @@ import foreshadow.module.shadowcache.ShadowCacheModule;
 /**
  * Experiment, not a feature yet: shows the last frame again between the real ones, with OpenGL as seen from where the
  * camera is by then, to see how evenly that can be done and what it costs. In a world it follows the switch of the shadow
- * cache, so that the benchmark can turn it on and off, and the log has the counts. Only if the file {@value #SWITCH_FILE}
- * is in the config folder.
+ * cache, so that the benchmark can turn it on and off, and the log has the counts. Only with {@link FrameGenSwitch}.
  */
 public final class FrameGenModule extends Module {
 	public static final String ID = "frameGen";
-	private static final String SWITCH_FILE = "foreshadow-frame-generation-experiment";
-	public static final boolean REQUESTED = Files
-			.exists(FabricLoader.getInstance().getConfigDir().resolve(SWITCH_FILE));
 	public static final FrameGenModule INSTANCE = new FrameGenModule();
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 
 	private final CameraPath path = new CameraPath();
+	private final Retries retries = new Retries();
+	private GpuContexts gameContexts;
 	private ExtraQueue queue;
 	private Presenter presenter;
 	private FrameCapture capture;
@@ -101,6 +98,20 @@ public final class FrameGenModule extends Module {
 				|| Iris.isPackInUseQuick());
 	}
 
+	/** Between two frames, while the presenter thread has the window. */
+	public void onFrameStart() {
+		if (isMinimised()) {
+			// nobody sees anything, and the game no longer asks for the window
+			giveBack();
+		} else if (capture != null) {
+			capture.onFrameStart();
+		}
+	}
+
+	private static boolean isMinimised() {
+		return Minecraft.getInstance().getWindow().isIconified();
+	}
+
 	/**
 	 * The game is about to begin its next frame: decides who shows it.
 	 *
@@ -109,20 +120,29 @@ public final class FrameGenModule extends Module {
 	 */
 	public boolean onAcquire(LongFunction<Presenter> create) {
 		String problem = presenter == null ? null : presenter.failure();
+		long now = System.nanoTime();
 		if (problem != null) {
-			failSelf(problem, true);
+			boolean again = retries.failed(now, now - presenterStart);
+			giveBack();
+			LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation {}",
+					again ? "starts again in a moment" : "stays off until the game restarts");
+			if (!again) {
+				failSelf(problem, true);
+			}
+			return false;
 		}
-		boolean wanted = active() && Minecraft.getInstance().level != null && ShadowCacheModule.INSTANCE.enabled();
+		boolean wanted = active() && Minecraft.getInstance().level != null && ShadowCacheModule.INSTANCE.enabled()
+				&& !isMinimised();
 		if (presenter != null && (!wanted || presenter.outdated())) {
 			giveBack();
 			return false;
 		}
-		if (wanted && presenter == null) {
+		if (wanted && presenter == null && retries.mayStart(now)) {
 			try {
 				presenter = create.apply(SlotClock.slotNanos(hertz()));
-			} catch (IllegalStateException exception) {
-				failSelf(exception.getMessage(), true);
-				LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation is off: {}", exception.getMessage());
+			} catch (RuntimeException | LinkageError exception) {
+				failSelf(Objects.requireNonNullElse(exception.getMessage(), exception.toString()), true);
+				LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation stays off until the game restarts", exception);
 				return false;
 			}
 			presenterStart = System.nanoTime();
@@ -143,7 +163,8 @@ public final class FrameGenModule extends Module {
 
 	public Presenter withOpenGl(int width, int height, long slotNanos) {
 		path.clear();
-		OpenGlPresenter made = new OpenGlPresenter(width, height, slotNanos, path);
+		OpenGlPresenter made = new OpenGlPresenter(width, height, slotNanos, path, gameContexts);
+		gameContexts = made.gameContexts();
 		capture = made.capture();
 		return made;
 	}
@@ -161,9 +182,18 @@ public final class FrameGenModule extends Module {
 		if (presenter == null) {
 			return;
 		}
-		presenter.stop();
-		LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation for {} ms: {}",
-				(System.nanoTime() - presenterStart) / 1_000_000, presenter.counts());
+		boolean ended = presenter.stop();
+		if (presenter.failure() != null) {
+			LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation stopped: {}", presenter.failure());
+		}
+		if (ended) {
+			LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation for {} ms: {}",
+					(System.nanoTime() - presenterStart) / 1_000_000, presenter.counts());
+		} else {
+			failSelf("its thread hangs in the graphics driver", true);
+			LOGGER.error(Foreshadow.LOG_PREFIX + "frame generation stays off until the game restarts: its thread hangs in"
+					+ " the graphics driver");
+		}
 		presenter = null;
 		capture = null;
 	}

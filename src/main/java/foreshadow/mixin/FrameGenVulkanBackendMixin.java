@@ -21,9 +21,6 @@ public abstract class FrameGenVulkanBackendMixin {
 			require = 0)
 	private static VkDeviceQueueCreateInfo.Buffer foreshadow$frameGenPriority(VkDeviceQueueCreateInfo.Buffer info,
 			FloatBuffer priorities) {
-		if (!FrameGenModule.REQUESTED) {
-			return info.pQueuePriorities(priorities);
-		}
 		HookCatalog.FRAME_GEN_PRIORITY.hit();
 		return info.pQueuePriorities(FrameGenModule.INSTANCE.withPriority(info.queueFamilyIndex(), priorities));
 	}

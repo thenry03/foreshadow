@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,19 @@ class GpuContextsTest {
 		assertNull(contexts.lower());
 		assertNull(contexts.restore());
 		assertEquals(Map.of(128, 2), windows);
+	}
+
+	@Test
+	void theyAreOnlyLookedForAgainAfterOneIsGone() {
+		assertTrue(contexts.allThere());
+		contexts.lower();
+		contexts.restore();
+		assertTrue(contexts.allThere());
+		windows.remove(64);
+		assertFalse(contexts.allThere());
+		// also once it is no longer in the list
+		contexts.lower();
+		assertFalse(contexts.allThere());
 	}
 
 	@Test

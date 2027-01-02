@@ -46,6 +46,7 @@ final class GpuContexts {
 	private final Scheduler scheduler;
 	/** Every context that is still there, with the priority it had when found. */
 	private final Map<Integer, Integer> found;
+	private boolean oneIsGone;
 
 	GpuContexts(Scheduler scheduler, Map<Integer, Integer> found) {
 		this.scheduler = scheduler;
@@ -70,6 +71,11 @@ final class GpuContexts {
 			}
 		}
 		return new GpuContexts(scheduler, priorities);
+	}
+
+	/** Whether none of them has been destroyed: then the driver has most likely made no others in their place. */
+	boolean allThere() {
+		return !oneIsGone && found.keySet().stream().allMatch(handle -> scheduler.priority(handle) != null);
 	}
 
 	/** @return null, or the first refusal; the others were changed all the same. */
@@ -98,6 +104,7 @@ final class GpuContexts {
 			if (scheduler.priority(handle) == null) {
 				// the driver has destroyed it, and its priority with it
 				found.remove(handle);
+				oneIsGone = true;
 			} else if (problem == null) {
 				problem = "Windows refused GPU priority " + priority + " (0x" + Integer.toHexString(status) + ")";
 			}

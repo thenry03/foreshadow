@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import foreshadow.audit.HookCatalog;
-import foreshadow.module.framegen.FrameCapture;
 import foreshadow.module.framegen.FrameGenModule;
 
 /**
@@ -19,11 +18,10 @@ import foreshadow.module.framegen.FrameGenModule;
 public abstract class FrameGenMinecraftMixin {
 	@Inject(method = "runTick(Z)V", at = @At("HEAD"), require = 0)
 	private void foreshadow$frameGenFrameStart(CallbackInfo callback) {
-		FrameCapture capture = FrameGenModule.INSTANCE.capture();
-		if (capture == null) {
+		if (!FrameGenModule.INSTANCE.presenting()) {
 			return;
 		}
 		HookCatalog.FRAME_GEN_FRAME_START.hit();
-		capture.onFrameStart();
+		FrameGenModule.INSTANCE.onFrameStart();
 	}
 }
