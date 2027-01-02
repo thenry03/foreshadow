@@ -153,6 +153,10 @@ public final class HookCatalog {
 			VULKAN + "VulkanCommandEncoder", "submitRenderPass",
 			"()V",
 			"foreshadow$frameGenPassEnd", Expectation.SOMETIMES);
+	/** Frame generation: a frame has been sent to the GPU. */
+	public static final Hook FRAME_GEN_SUBMITTED = new Hook("frameGen.submitted",
+			MIXIN_PACKAGE + "FrameGenCommandEncoderMixin", VULKAN + "VulkanCommandEncoder", "submit", "()V",
+			"foreshadow$frameGenSubmitted", Expectation.SOMETIMES);
 	/** Frame generation: with OpenGL, who has the window for the next frame. */
 	public static final Hook FRAME_GEN_GL_ACQUIRE = new Hook("frameGen.glAcquire", FRAME_GEN_GL_SURFACE,
 			GL_SURFACE, "acquireNextTexture",
@@ -205,6 +209,7 @@ public final class HookCatalog {
 	/** Every hook of the frame generation module. */
 	public static final List<Hook> FRAME_GEN = List.of(FRAME_GEN_QUEUE, FRAME_GEN_PRIORITY, FRAME_GEN_ACQUIRE,
 			FRAME_GEN_BLIT, FRAME_GEN_PRESENT, FRAME_GEN_CONFIGURE, FRAME_GEN_CLOSE, FRAME_GEN_PASS_END,
+			FRAME_GEN_SUBMITTED,
 			FRAME_GEN_GL_ACQUIRE, FRAME_GEN_GL_BLIT, FRAME_GEN_GL_PRESENT, FRAME_GEN_GL_CONFIGURE, FRAME_GEN_GL_CLOSE,
 			FRAME_GEN_FRAME_START, FRAME_GEN_LEVEL_BEGIN, FRAME_GEN_LEVEL_END, FRAME_GEN_BEFORE_GUI, FRAME_GEN_GUI_DRAWN);
 

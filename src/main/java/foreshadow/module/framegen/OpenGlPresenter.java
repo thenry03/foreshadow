@@ -71,7 +71,7 @@ final class OpenGlPresenter extends Presenter {
 	 * @throws IllegalStateException if this is not possible here.
 	 */
 	OpenGlPresenter(int width, int height, long slotNanos, CameraPath path, GpuContexts knownContexts) {
-		super(slotNanos);
+		super(slotNanos, FrameGenSwitch.FOLLOWS_SHADOW_CACHE);
 		parts = new GlParts();
 		capture = new FrameCapture(path, this::reserveCopy, parts);
 		aim = new SlotAim(path, slotNanos);

@@ -1,5 +1,6 @@
 package foreshadow.module.framegen;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,7 +41,7 @@ class PresenterTest {
 		final Map<Integer, Integer> priorities = new ConcurrentHashMap<>(Map.of(64, 0));
 
 		FakePresenter() {
-			super(SLOT_NANOS);
+			super(SLOT_NANOS, false);
 			lower(new GpuContexts(new GpuContexts.Scheduler() {
 				@Override
 				public Integer priority(int handle) {
@@ -212,6 +213,31 @@ class PresenterTest {
 		presenter.stop();
 		assertEquals(1, presenter.shown.size());
 		assertNull(presenter.failure());
+	}
+
+	@Test
+	void theWaitForTheGpuComesBeforeTheNextFrame() throws InterruptedException {
+		FakePresenter presenter = new FakePresenter();
+		// then the game does not wait for the presenter
+		presenter.gpuBusy = true;
+		presenter.start();
+		long[] waited = new long[8];
+		for (int i = 0; i < waited.length; i++) {
+			presenter.copyFrame(null, null);
+			presenter.submitted();
+			Thread.sleep(10);
+			long before = System.nanoTime();
+			presenter.handOver();
+			waited[i] = System.nanoTime() - before;
+			if (i % FrameHandover.COPIES == 2) {
+				presenter.gpuBusy = false;
+				Thread.sleep(10);
+				presenter.gpuBusy = true;
+			}
+		}
+		presenter.stop();
+		assertTrue(waited[0] < 3_000_000 && waited[1] < 3_000_000, Arrays.toString(waited));
+		assertTrue(waited[5] > 3_000_000, Arrays.toString(waited));
 	}
 
 	@Test

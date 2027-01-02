@@ -20,6 +20,8 @@ final class FrameHandover {
 	static final class Copy {
 		/** Which texture it is. */
 		final int index;
+		/** When the game began the frame, {@code System.nanoTime}, or 0 if that is not known. Set by the render thread. */
+		long begun;
 		/** The mark at which the GPU has drawn and copied the frame. Set by the render thread. */
 		long drawn;
 		/** The mark at which it has finished the last present of it, or 0. Set by the presenter thread. */

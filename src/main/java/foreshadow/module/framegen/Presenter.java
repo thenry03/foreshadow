@@ -26,11 +26,14 @@ public abstract class Presenter {
 	/** The end of a wait is spent watching the clock: a timer returns late. */
 	private static final long SPIN_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 	private static final double LATE_SLOTS = 1.2;
+	/** So much of the wait for the GPU stays at the end of a frame, for frames that take a little longer. */
+	private static final long LATE_START_MARGIN_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 
 	private final FrameHandover handover = new FrameHandover();
 	private final Thread thread = new Thread(this::run, "foreshadow-presenter");
 	private final CountDownLatch attached = new CountDownLatch(1);
 	private final long slotNanos;
+	private final Pace pace = new Pace();
 
 	// Render thread
 	/** The game's, whose priority is lowered while this presenter lives; null for none. */
@@ -39,6 +42,13 @@ public abstract class Presenter {
 	private FrameHandover.Copy writing;
 	private long frames;
 	private long framesWithoutCopy;
+	private final LateStart lateStart = new LateStart(LATE_START_MARGIN_NANOS);
+	private PreciseSleep sleeper;
+	private long frameBegun;
+	private long submittedNanos;
+	/** For the benchmark: starts frames late in every other stretch of time, to compare. */
+	private final boolean comparing;
+	private boolean startingLate = true;
 
 	private volatile boolean stopping;
 	private volatile boolean outdated;
@@ -50,8 +60,9 @@ public abstract class Presenter {
 	private long late;
 	private long longestGapNanos;
 
-	Presenter(long slotNanos) {
+	Presenter(long slotNanos, boolean comparing) {
 		this.slotNanos = slotNanos;
+		this.comparing = comparing;
 		thread.setDaemon(true);
 		// as the game's render thread: a late wake-up is a late frame
 		thread.setPriority(Thread.MAX_PRIORITY);
@@ -123,11 +134,24 @@ public abstract class Presenter {
 
 	/** Waits for the thread to be ready: a slow start is not a thread that shows nothing. */
 	final void start() {
+		sleeper = new PreciseSleep();
 		thread.start();
 		try {
 			attached.await(ATTACH_TIMEOUT_SECONDS, TimeUnit.SECONDS);
 		} catch (InterruptedException exception) {
 			Thread.currentThread().interrupt();
+		}
+	}
+
+	/** The game has just read the mouse and the keys for its next frame. */
+	final void frameStarts() {
+		frameBegun = System.nanoTime();
+		pace.started(frameBegun);
+		String report = pace.report(frameBegun);
+		if (report != null) {
+			// shortcut: too much for a player's log, take it out before the release
+			LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}", report);
+			startingLate = !comparing || !startingLate;
 		}
 	}
 
@@ -170,7 +194,9 @@ public abstract class Presenter {
 				fail(problem);
 			}
 			copy(encoder, frame, into);
+			into.begun = frameBegun;
 			writing = into;
+			submittedNanos = System.nanoTime();
 		} catch (RuntimeException | LinkageError exception) {
 			fail("a frame could not be copied", exception);
 		}
@@ -181,12 +207,20 @@ public abstract class Presenter {
 		failure = exception.toString();
 	}
 
-	/** In place of the game's present, after its submission. */
+	/** The game has sent its frame to the GPU and now waits until that is done with the one before. */
+	final void submitted() {
+		submittedNanos = System.nanoTime();
+	}
+
+	/** In place of the game's present, after its submission. The game reads the mouse for its next frame right after. */
 	final void handOver() {
 		if (writing == null) {
+			lateStart.forget();
 			return;
 		}
 		writing = null;
+		long now = System.nanoTime();
+		lateStart.frameEnded(now, now - submittedNanos);
 		handover.handOver();
 		try {
 			if (!handover.awaitRoom(this::isDrawn, () -> failure == null && !outdated, ROOM_TIMEOUT_NANOS)) {
@@ -194,6 +228,27 @@ public abstract class Presenter {
 			}
 		} catch (RuntimeException | LinkageError exception) {
 			fail("the presenter thread could not be waited for", exception);
+		}
+		if (failure == null && startingLate && sleeper != null && sleeper.isPrecise()) {
+			startLate();
+		}
+	}
+
+	private void startLate() {
+		long now = System.nanoTime();
+		long delay = lateStart.delayNanos();
+		if (delay > 0) {
+			waitUntil(sleeper, now + delay);
+		}
+		long waited = delay > 0 ? System.nanoTime() - now : 0;
+		lateStart.started(waited);
+		pace.startedLate(waited);
+	}
+
+	private static void waitUntil(PreciseSleep sleeper, long moment) {
+		sleeper.sleep(moment - System.nanoTime() - SPIN_NANOS);
+		while (System.nanoTime() < moment) {
+			Thread.onSpinWait();
 		}
 	}
 
@@ -219,6 +274,10 @@ public abstract class Presenter {
 			fail("not everything could be freed", exception);
 		} finally {
 			stopping = true;
+			if (sleeper != null) {
+				sleeper.close();
+				sleeper = null;
+			}
 		}
 		return true;
 	}
@@ -250,10 +309,7 @@ public abstract class Presenter {
 		SlotClock clock = new SlotClock(slotNanos);
 		while (!stopping && !outdated && failure == null) {
 			long slot = clock.next(System.nanoTime());
-			sleeper.sleep(slot - System.nanoTime() - SPIN_NANOS);
-			while (System.nanoTime() < slot) {
-				Thread.onSpinWait();
-			}
+			waitUntil(sleeper, slot);
 			showNewest(slot);
 		}
 	}
@@ -265,6 +321,10 @@ public abstract class Presenter {
 		done(StepTimes.Step.CHOOSE);
 		try {
 			if (copy != null && present(copy, slot, !copy.presented)) {
+				if (!copy.presented && copy.begun != 0) {
+					pace.shownFirst(slot - copy.begun);
+				}
+				pace.shown();
 				copy.presented = true;
 				long now = System.nanoTime();
 				long gap = lastShownNanos == 0 ? 0 : now - lastShownNanos;

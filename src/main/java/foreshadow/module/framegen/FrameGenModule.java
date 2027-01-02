@@ -116,7 +116,10 @@ public final class FrameGenModule extends Module {
 		if (isInBackground()) {
 			// minimised, the game no longer even asks for the window
 			giveBack();
-		} else if (capture != null) {
+			return;
+		}
+		presenter.frameStarts();
+		if (capture != null) {
 			capture.onFrameStart();
 		}
 	}
@@ -210,6 +213,11 @@ public final class FrameGenModule extends Module {
 		if (presenter instanceof VulkanPresenter vulkan) {
 			vulkan.cut(encoder);
 		}
+	}
+
+	/** With Vulkan, the game has sent its frame and is about to wait for the one before. */
+	public void onSubmitted() {
+		presenter.submitted();
 	}
 
 	public void onBlit(CommandEncoderBackend encoder, GpuTexture frame) {

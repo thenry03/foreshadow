@@ -45,6 +45,11 @@ final class PreciseSleep implements AutoCloseable {
 		}
 	}
 
+	/** Whether a sleep ends less than a millisecond late. */
+	boolean isPrecise() {
+		return timer != MemoryUtil.NULL || Platform.get() != Platform.WINDOWS;
+	}
+
 	/** Sleeps about that long; with the exact timer it may return about half a millisecond late. */
 	void sleep(long nanos) {
 		if (nanos <= 0) {
