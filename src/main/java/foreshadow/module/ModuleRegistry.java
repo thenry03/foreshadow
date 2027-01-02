@@ -171,9 +171,9 @@ public final class ModuleRegistry {
 		}
 	}
 
-	/** Several missing hooks are one message for the player. */
+	/** Several missing hooks are one message for the player, and none if they have the module switched off. */
 	private void stop(Module module, boolean permanent) {
-		if (module.failureReason() == null) {
+		if (module.failureReason() == null && module.enabled()) {
 			notices.warn(module.name() + " is off. " + CONFLICT);
 		}
 		module.fail(CONFLICT, permanent);

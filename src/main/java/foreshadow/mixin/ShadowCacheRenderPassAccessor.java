@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 /**
- * The OpenGL side of a render pass. In the shadow pass the front side still believes it draws to the window, and
+ * The OpenGL or Vulkan side of a render pass. In the shadow pass the front side still believes it draws to the window, and
  * refuses a scissor that is larger than that.
  */
 @Mixin(FrontendRenderPass.class)

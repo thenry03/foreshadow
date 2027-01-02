@@ -70,6 +70,7 @@ public final class ShadowCacheModule extends Module {
 	private static final String NAME = "Shadow cache";
 	private static final Decision OFF = new Decision(Mode.STOCK, Reason.UNSUPPORTED);
 	private static final String OPENGL = "OpenGL";
+	private static final String VULKAN = "Vulkan";
 	/** Mods that draw into the shadow map in their own way, which nobody has tried with the cache. */
 	private static final List<String> UNTRIED_MODS = List.of("colorwheel", "distanthorizons", "voxy");
 	/**
@@ -87,7 +88,9 @@ public final class ShadowCacheModule extends Module {
 	/** After the constants: it uses them. */
 	public static final ShadowCacheModule INSTANCE = new ShadowCacheModule();
 
-	private final SavedMap savedMap = new SavedMap();
+	private MapCopy savedMap = new SavedMap();
+	/** With Vulkan nothing can be copied while Iris draws the terrain, only when that render pass is closed. */
+	private boolean copiesAfterPass;
 	/** Sections with a change of the player whose mesh has not arrived. */
 	private final LongSet editedSections = new LongOpenHashSet();
 	private final long[] modeCounts = new long[Mode.values().length];
@@ -216,11 +219,33 @@ public final class ShadowCacheModule extends Module {
 	 */
 	public void onOpaque(ShadowRenderTargets targets, Runnable draw) {
 		HookCatalog.SHADOW_CACHE_OPAQUE.hit();
+		if (copiesAfterPass) {
+			if (!reusing()) {
+				draw.run();
+			}
+			return;
+		}
 		if (reusing() && attempt(savedMap::restore)) {
 			return;
 		}
 		draw.run();
 		save(targets);
+	}
+
+	/**
+	 * The render pass of the opaque terrain is closed. If putting the map back fails, this one frame lacks the shadows of
+	 * the terrain.
+	 */
+	public void onOpaqueEnd(ShadowRenderTargets targets) {
+		HookCatalog.SHADOW_CACHE_OPAQUE_END.hit();
+		if (!copiesAfterPass) {
+			return;
+		}
+		if (reusing()) {
+			attempt(savedMap::restore);
+		} else {
+			save(targets);
+		}
 	}
 
 	/**
@@ -249,8 +274,10 @@ public final class ShadowCacheModule extends Module {
 		if (limited) {
 			runs(() -> {
 				pass.disableScissor();
-				// that only counts for a next draw of this pass, and there is none
-				GL11C.glScissor(0, 0, resolution, resolution);
+				if (!copiesAfterPass) {
+					// with OpenGL that only counts for a next draw of this pass, and there is none
+					GL11C.glScissor(0, 0, resolution, resolution);
+				}
 			});
 		}
 	}
@@ -319,28 +346,32 @@ public final class ShadowCacheModule extends Module {
 	 * the client. Render thread.
 	 */
 	public void checkEnvironment() {
-		String problem = guarded(ShadowCacheModule::environmentProblem, null);
+		String problem = guarded(this::environmentProblem, null);
 		if (problem != null) {
 			stopForGood(problem);
 		}
 	}
 
-	/** The game prefers Vulkan, so this is what most players see first. */
 	static String backendProblem(String backend) {
-		return backend.equals(OPENGL) ? null : "It works only with OpenGL, and the game uses " + backend
-				+ ". To use it, set \"Graphics API\" to \"Prefer OpenGL\" in the video settings and restart the game.";
+		return backend.equals(OPENGL) || backend.equals(VULKAN) ? null
+				: "It works only with OpenGL and Vulkan, and the game uses " + backend + ".";
 	}
 
-	private static String environmentProblem() {
+	private String environmentProblem() {
 		GpuDevice device = RenderSystem.tryGetDevice();
 		String backend = device == null ? "an unknown backend" : device.getDeviceInfo().backendName();
 		String backendProblem = backendProblem(backend);
 		if (backendProblem != null) {
 			return backendProblem;
 		}
-		String missing = SavedMap.missingFunction(GL.getCapabilities());
-		if (missing != null) {
-			return "It can't copy the shadow map: " + missing + ".";
+		if (backend.equals(VULKAN)) {
+			savedMap = new SavedGpuMap(device);
+			copiesAfterPass = true;
+		} else {
+			String missing = SavedMap.missingFunction(GL.getCapabilities());
+			if (missing != null) {
+				return "It can't copy the shadow map: " + missing + ".";
+			}
 		}
 		for (String mod : UNTRIED_MODS) {
 			if (FabricLoader.getInstance().isModLoaded(mod)) {

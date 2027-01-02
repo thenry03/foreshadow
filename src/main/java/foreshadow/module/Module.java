@@ -10,9 +10,9 @@ import foreshadow.audit.SilenceCounter;
 /**
  * A switchable part of the mod: an id, a name for the player, an {@code enabled} switch and its hooks.
  *
- * <p>Every handler of a module starts with {@code if (!Module.active()) return;}: a single read of a volatile boolean.
- * The module is active only if it is enabled, passed the start-up hook audit and has not failed.
- * When it is not active, nothing else of the mod runs in its hooks, so the game behaves like stock.
+ * <p>The module is active only if it is enabled, passed the start-up hook audit and has not failed. Its handlers ask for
+ * that first, or for something that only exists after it was active, so otherwise the game behaves like stock. What
+ * must happen while the game starts is the exception.
  */
 public abstract class Module {
 	/** Eligible frames a hook that should run every frame may stay silent before its module is switched off. */
