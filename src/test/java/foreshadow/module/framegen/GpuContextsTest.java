@@ -62,17 +62,18 @@ class GpuContextsTest {
 	@Test
 	void theyAreLoweredAgainTenTimesASecond() {
 		long milli = 1_000_000;
-		assertNull(contexts.keepLowered(5 * milli));
+		contexts.keepLowered(5 * milli);
 		assertEquals(Map.of(64, -7, 128, -7), windows);
 		windows.put(64, 0);
-		assertNull(contexts.keepLowered(104 * milli));
+		contexts.keepLowered(104 * milli);
 		assertEquals(0, windows.get(64));
-		assertNull(contexts.keepLowered(105 * milli));
+		contexts.keepLowered(105 * milli);
 		assertEquals(Map.of(64, -7, 128, -7), windows);
 		// and at once after they had their own again
 		contexts.restore();
-		assertNull(contexts.keepLowered(106 * milli));
+		contexts.keepLowered(106 * milli);
 		assertEquals(Map.of(64, -7, 128, -7), windows);
+		assertNull(contexts.problem());
 	}
 
 	@Test
@@ -86,5 +87,29 @@ class GpuContextsTest {
 	void withoutAnyContextThereIsNothingToLower() {
 		windows.clear();
 		assertTrue(contexts.lower().contains("no GPU context"));
+		contexts.keepLowered(0);
+		assertTrue(contexts.problem().contains("no GPU context"));
+	}
+
+	@Test
+	void afterARefusalEveryContextKeepsItsOwnPriority() {
+		refused = 128;
+		contexts.keepLowered(0);
+		assertEquals(Map.of(64, 0, 128, 2), windows);
+		assertTrue(contexts.problem().contains("0xc000000d"));
+		// and it is not tried again
+		refused = -1;
+		contexts.keepLowered(1_000_000_000);
+		assertEquals(Map.of(64, 0, 128, 2), windows);
+		assertTrue(contexts.allThere());
+	}
+
+	@Test
+	void aSearchThatFailedOnlyLeavesThePriorityAlone() {
+		GpuContexts none = GpuContexts.without("This Windows has no such function.");
+		none.keepLowered(0);
+		assertNull(none.restore());
+		assertTrue(none.allThere());
+		assertEquals("This Windows has no such function.", none.problem());
 	}
 }

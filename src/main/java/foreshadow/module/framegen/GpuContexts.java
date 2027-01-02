@@ -11,6 +11,10 @@ import org.lwjgl.system.JNI;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.system.windows.GDI32;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import foreshadow.Foreshadow;
 
 /**
  * The GPU contexts of this process as the Windows GPU scheduler knows them, and their priority there. Between two
@@ -25,6 +29,7 @@ import org.lwjgl.system.windows.GDI32;
  * Nothing outlives the process. One thread.
  */
 final class GpuContexts {
+	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 	private static final int LOWEST_PRIORITY = -7;
 	// the first handles of a process: a few thousand textures and buffers may lie between
 	private static final int INDEXES = 1 << 17;
@@ -52,18 +57,24 @@ final class GpuContexts {
 	private boolean oneIsGone;
 	private boolean lowered;
 	private long loweredNanos;
+	private String problem;
+	private boolean problemLogged;
 
 	GpuContexts(Scheduler scheduler, Map<Integer, Integer> found) {
 		this.scheduler = scheduler;
 		this.found = new TreeMap<>(found);
 	}
 
-	/**
-	 * The contexts that exist now. May take some tenths of a second.
-	 *
-	 * @throws IllegalStateException if this Windows lacks the functions.
-	 */
+	/** The contexts that exist now, or a {@link #problem()}. May take some tenths of a second. */
 	static GpuContexts ofThisProcess() {
+		try {
+			return search();
+		} catch (RuntimeException | LinkageError exception) {
+			return without(exception.toString());
+		}
+	}
+
+	private static GpuContexts search() {
 		Scheduler scheduler = new WindowsScheduler();
 		Map<Integer, Integer> priorities = new TreeMap<>();
 		for (int unique = 0; unique < UNIQUES; unique++) {
@@ -78,6 +89,18 @@ final class GpuContexts {
 		return new GpuContexts(scheduler, priorities);
 	}
 
+	/** None, because of a problem. */
+	static GpuContexts without(String problem) {
+		GpuContexts none = new GpuContexts(null, Map.of());
+		none.problem = problem;
+		return none;
+	}
+
+	/** Why they all keep their own priority, or null. */
+	String problem() {
+		return problem;
+	}
+
 	/** Whether none of them has been destroyed: then the driver has most likely made no others in their place. */
 	boolean allThere() {
 		return !oneIsGone && found.keySet().stream().allMatch(handle -> scheduler.priority(handle) != null);
@@ -89,16 +112,24 @@ final class GpuContexts {
 		return problem == null && found.isEmpty() ? "no GPU context of the game was found" : problem;
 	}
 
-	/** To be called in every frame: lowers them, and sets that again from time to time. Returns as {@link #lower()}. */
-	String keepLowered(long now) {
-		if (lowered && now - loweredNanos < LOWER_AGAIN_NANOS) {
-			return null;
+	/**
+	 * To be called in every frame: lowers them, and sets that again from time to time. After a {@link #problem()} they all
+	 * have their own priority for good: the game and the presenter work without this too.
+	 */
+	void keepLowered(long now) {
+		if (problem == null && !(lowered && now - loweredNanos < LOWER_AGAIN_NANOS)) {
+			problem = restore();
+			problem = problem == null ? lower() : problem;
+			lowered = true;
+			loweredNanos = now;
+			if (problem != null) {
+				restore();
+			}
 		}
-		String problem = restore();
-		problem = problem == null ? lower() : problem;
-		lowered = true;
-		loweredNanos = now;
-		return problem;
+		if (problem != null && !problemLogged) {
+			problemLogged = true;
+			LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation runs without a lower priority for the game: {}", problem);
+		}
 	}
 
 	/**

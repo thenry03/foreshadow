@@ -55,8 +55,8 @@ final class OpenGlPresenter extends Presenter {
 	private final GpuContexts gameContexts;
 	// Presenter thread; the counts are read by others only after its end
 	private final SlotAim aim;
+	private final AimFailures failures = new AimFailures(this::cannotAim);
 	private int framebuffer;
-	/** Null after a failure. */
 	private ReaimGl reaimGl;
 	private GpuTimer drawTimer;
 	private long countedNanos;
@@ -73,7 +73,7 @@ final class OpenGlPresenter extends Presenter {
 	OpenGlPresenter(int width, int height, long slotNanos, CameraPath path, GpuContexts knownContexts) {
 		super(slotNanos);
 		parts = new GlParts();
-		capture = new FrameCapture(path, this::reserveCopy, parts);
+		capture = new FrameCapture(path, this::reserveCopy, parts, this::cannotAim);
 		aim = new SlotAim(path, slotNanos);
 		this.width = width;
 		this.height = height;
@@ -219,17 +219,16 @@ final class OpenGlPresenter extends Presenter {
 		try {
 			reaimGl.create();
 		} catch (RuntimeException exception) {
-			stopAiming(exception);
+			LOGGER.error(Foreshadow.LOG_PREFIX + "frame generation: frames can't be aimed", exception);
+			cannotAim();
 		}
 	}
 
-	/** From here on every frame is shown as it is. */
-	private void stopAiming(RuntimeException exception) {
-		LOGGER.error(Foreshadow.LOG_PREFIX + "frame generation: frames can't be aimed, so all are shown as they are",
-				exception);
-		reaimGl.delete();
-		reaimGl = null;
-		// what it left behind is no failure of the plain frames
+	/** This frame is shown as it is, and the next is tried again from a clean state. */
+	private void dropAim(RuntimeException exception) {
+		failures.failed("a frame could not be aimed", exception);
+		reaimGl.forget();
+		// what it left behind is no failure of the plain frame
 		for (int i = 0; i < MOST_ERRORS && GL33C.glGetError() != GL33C.GL_NO_ERROR; i++) {
 			Thread.onSpinWait();
 		}
@@ -263,7 +262,7 @@ final class OpenGlPresenter extends Presenter {
 	/** @return whether anything was drawn. */
 	private boolean drawAimed(int copy, long slotStart, boolean first) {
 		FrameCapture.Captured frame = captured[copy];
-		if (reaimGl == null || frame == null || frame.width() != width || frame.height() != height) {
+		if (frame == null || frame.width() != width || frame.height() != height) {
 			return false;
 		}
 		try {
@@ -281,9 +280,10 @@ final class OpenGlPresenter extends Presenter {
 				shares = counted == null ? shares : counted;
 			}
 			checkErrors();
+			failures.worked();
 			return true;
 		} catch (RuntimeException exception) {
-			stopAiming(exception);
+			dropAim(exception);
 			return false;
 		}
 	}

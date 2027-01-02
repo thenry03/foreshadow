@@ -2,6 +2,7 @@ package foreshadow.module.framegen;
 
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongFunction;
 
@@ -141,12 +142,13 @@ public final class FrameGenModule extends Module {
 		String problem = presenter == null ? null : presenter.failure();
 		long now = System.nanoTime();
 		if (problem != null) {
-			boolean again = retries.failed(now, now - presenterStart);
+			String lasting = presenter.lastingProblem();
+			boolean again = lasting == null && retries.failed(now, now - presenterStart);
 			giveBack();
 			LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation {}",
 					again ? "starts again in a moment" : "stays off until the game restarts");
 			if (!again) {
-				giveUp("It stopped working. The log has the details.");
+				giveUp(lasting == null ? "It stopped working. The log has the details." : lasting);
 			}
 			return false;
 		}
@@ -192,12 +194,7 @@ public final class FrameGenModule extends Module {
 	 */
 	public void onWindowImages() {
 		if (gameContexts == null && Platform.get() == Platform.WINDOWS) {
-			try {
-				gameContexts = GpuContexts.ofThisProcess();
-			} catch (RuntimeException | LinkageError exception) {
-				// then the game keeps its priority
-				LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation: the game's GPU contexts are not known", exception);
-			}
+			gameContexts = GpuContexts.ofThisProcess();
 		}
 		giveBack();
 	}
@@ -277,6 +274,19 @@ public final class FrameGenModule extends Module {
 	/** One line for the player: whether it works now, and if not, why. */
 	public String status() {
 		return status(enabled(), reason(), Iris.isPackInUseQuick());
+	}
+
+	/** More about how it runs, for the player who asks. */
+	public List<String> details() {
+		return details(status(), gameContexts == null ? null : gameContexts.problem());
+	}
+
+	static List<String> details(String status, String priorityProblem) {
+		if (priorityProblem == null || !status.equals(status(true, null, true))) {
+			return List.of();
+		}
+		return List.of(NAME + " runs without a lower priority for the game, so the extra frames may come less evenly."
+				+ " Reason: " + priorityProblem);
 	}
 
 	/** Real and shown frames of the last second, or null while no extra frames are shown. Render thread. */

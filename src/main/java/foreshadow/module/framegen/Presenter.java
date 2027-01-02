@@ -26,6 +26,7 @@ public abstract class Presenter {
 	/** The end of a wait is spent watching the clock: a timer returns late. */
 	private static final long SPIN_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 	private static final double LATE_SLOTS = 1.2;
+	private static final String CANNOT_AIM = "The frames can't be adjusted to the camera. The log has the details.";
 	/** So much of the wait for the GPU stays at the end of a frame, for frames that take a little longer. */
 	private static final long LATE_START_MARGIN_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 
@@ -49,6 +50,7 @@ public abstract class Presenter {
 	private volatile boolean stopping;
 	private volatile boolean outdated;
 	private volatile String failure;
+	private volatile String lastingProblem;
 	// Presenter thread; read by others only after its end
 	private final StepTimes times = new StepTimes();
 	private long lastShownNanos;
@@ -74,7 +76,7 @@ public abstract class Presenter {
 	}
 
 	private void restorePriority() {
-		if (gameContexts == null) {
+		if (gameContexts == null || gameContexts.problem() != null) {
 			return;
 		}
 		String lowered = gameContexts.toString();
@@ -91,6 +93,17 @@ public abstract class Presenter {
 	/** Ends the thread; the game gets its window back before its next frame. */
 	protected final void fail(String problem) {
 		failure = problem;
+	}
+
+	/** The same for good: frames can't be adjusted to the camera, and without that the extra ones are of no use. */
+	protected final void cannotAim() {
+		lastingProblem = CANNOT_AIM;
+		failure = CANNOT_AIM;
+	}
+
+	/** A {@link #failure()} that another try would not help, as a sentence for the player; or null. */
+	final String lastingProblem() {
+		return lastingProblem;
 	}
 
 	/** Whether the GPU has passed a mark of {@link #copy}. */
@@ -187,9 +200,8 @@ public abstract class Presenter {
 				framesWithoutCopy++;
 				return;
 			}
-			String problem = gameContexts == null ? null : gameContexts.keepLowered(System.nanoTime());
-			if (problem != null) {
-				fail(problem);
+			if (gameContexts != null) {
+				gameContexts.keepLowered(System.nanoTime());
 			}
 			copy(encoder, frame, into);
 			writing = into;

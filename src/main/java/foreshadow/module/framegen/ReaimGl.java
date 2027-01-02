@@ -226,6 +226,13 @@ final class ReaimGl {
 		return shader;
 	}
 
+	/** After an error: nothing that depends on a frame or on the size is used again. */
+	void forget() {
+		width = 0;
+		height = 0;
+		tiledFrame = -1;
+	}
+
 	/** Frees everything, in the context that made it. */
 	void delete() {
 		GL33C.glDeleteProgram(nearestProgram);

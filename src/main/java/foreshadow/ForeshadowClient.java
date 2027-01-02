@@ -121,6 +121,7 @@ public final class ForeshadowClient implements ClientModInitializer {
 		source.sendFeedback(Component.literal(ShadowCacheModule.INSTANCE.status()));
 		ShadowCacheModule.INSTANCE.details().forEach(line -> source.sendFeedback(Component.literal(line)));
 		source.sendFeedback(Component.literal(FrameGenModule.INSTANCE.status()));
+		FrameGenModule.INSTANCE.details().forEach(line -> source.sendFeedback(Component.literal(line)));
 		return 1;
 	}
 }

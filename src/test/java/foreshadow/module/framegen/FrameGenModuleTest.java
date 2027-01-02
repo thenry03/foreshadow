@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class FrameGenModuleTest {
@@ -24,6 +26,19 @@ class FrameGenModuleTest {
 				FrameGenModule.answer(true, PROBLEM, true));
 		assertEquals("Frame generation is on and waits for a shader pack.", FrameGenModule.answer(true, null, false));
 		assertEquals("Frame generation is on.", FrameGenModule.answer(true, null, true));
+	}
+
+	@Test
+	void theDetailsSayThatThePriorityIsNotLowered() {
+		String status = FrameGenModule.status(true, null, true);
+		assertEquals(List.of(), FrameGenModule.details(status, null));
+		List<String> details = FrameGenModule.details(status, "Windows refused.");
+		assertEquals(1, details.size());
+		assertTrue(details.getFirst().contains("without a lower priority"), details.getFirst());
+		assertTrue(details.getFirst().endsWith("Windows refused."), details.getFirst());
+		// while it does not run, that says nothing
+		assertEquals(List.of(), FrameGenModule.details(FrameGenModule.status(false, null, true), "Windows refused."));
+		assertEquals(List.of(), FrameGenModule.details(FrameGenModule.status(true, PROBLEM, true), "Windows refused."));
 	}
 
 	@Test

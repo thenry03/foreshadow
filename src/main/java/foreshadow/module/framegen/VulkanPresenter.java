@@ -92,6 +92,9 @@ final class VulkanPresenter extends Presenter {
 	VulkanPresenter(VulkanDevice device, WindowImages window, ExtraQueue extra, long gameCount, long slotNanos,
 			CameraPath path, RenderTarget main, GpuContexts gameContexts) {
 		super(slotNanos);
+		if (!isBgra(window.format()) && window.format() != VK12.VK_FORMAT_R8G8B8A8_UNORM) {
+			throw new IllegalStateException("The window has a colour format that isn't supported (" + window.format() + ").");
+		}
 		lower(gameContexts);
 		this.device = device;
 		this.window = window;
@@ -107,24 +110,19 @@ final class VulkanPresenter extends Presenter {
 		timer = new VulkanTimer(device.vkDevice(), IN_FLIGHT);
 		// both queues may use them without handing them over
 		int[] families = { device.graphicsQueue().queueFamilyIndex(), extra.family() };
-		boolean writable = isBgra(window.format()) || window.format() == VK12.VK_FORMAT_R8G8B8A8_UNORM;
-		if (!writable) {
-			LOGGER.warn(Foreshadow.LOG_PREFIX + "frame generation: frames can't be aimed in a window of Vulkan format {}, so"
-					+ " all are shown as they are", window.format());
-		}
 		try {
 			for (int i = 0; i < copies.length; i++) {
 				copies[i] = VulkanImage.create(device.vkDevice(), device.vma(), window.format(), COLOR, window.width(),
 						window.height(), VK12.VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK12.VK_IMAGE_USAGE_TRANSFER_DST_BIT
 								| VK12.VK_IMAGE_USAGE_SAMPLED_BIT, families);
 			}
-			parts = writable ? new VulkanParts(device, main, window.width(), window.height(), families) : null;
+			parts = new VulkanParts(device, main, window.width(), window.height(), families);
 		} catch (RuntimeException exception) {
 			// the graphics card's memory is full: that is no time to keep what there is
 			VulkanImage.destroyLater(device, copies);
 			throw exception;
 		}
-		capture = writable ? new FrameCapture(path, this::reserveCopy, parts) : null;
+		capture = new FrameCapture(path, this::reserveCopy, parts, this::cannotAim);
 	}
 
 	private static boolean isBgra(int format) {
@@ -133,7 +131,6 @@ final class VulkanPresenter extends Presenter {
 
 	// Render thread
 
-	/** Null if no frame can be aimed. */
 	FrameCapture capture() {
 		return capture;
 	}
@@ -166,7 +163,7 @@ final class VulkanPresenter extends Presenter {
 	String counts() {
 		return super.counts() + "; " + (frames == 0 ? 0 : pieces / frames) + " pieces per frame; " + aimed + " aimed, "
 				+ (presents - aimed) + " plain; drawn in " + String.format(Locale.ROOT, "%.3f", timer.meanMillis())
-				+ " ms on the GPU" + (capture == null ? "" : "; " + capture.costs());
+				+ " ms on the GPU; " + capture.costs();
 	}
 
 	@Override
@@ -196,7 +193,7 @@ final class VulkanPresenter extends Presenter {
 			VulkanImage.check(VK12.vkEndCommandBuffer(commands));
 		}
 		encoder.execute(commands);
-		captured[into.index] = capture == null ? null : capture.finish(into.index);
+		captured[into.index] = capture.finish(into.index);
 		// the submission the game is filling now
 		into.drawn = ((FrameGenCommandEncoderAccessor) encoder).foreshadow$currentSubmitIndex();
 	}
@@ -216,26 +213,21 @@ final class VulkanPresenter extends Presenter {
 			reaimVk.free();
 		}
 		VulkanImage.destroyLater(device, copies);
-		if (capture != null) {
-			capture.free();
-		}
+		capture.free();
 	}
 
 	// Presenter thread
 
 	@Override
 	protected void attach() {
-		if (parts == null) {
-			return;
-		}
 		try {
 			List<ReaimVk.Source> sources = IntStream.range(0, copies.length).mapToObj(i -> parts.source(i, copies[i]))
 					.toList();
 			reaimVk = new ReaimVk(device.vkDevice(), device.vma(), queue.queueFamilyIndex(), window.width(),
 					window.height(), isBgra(window.format()), sources);
 		} catch (RuntimeException | LinkageError exception) {
-			LOGGER.error(Foreshadow.LOG_PREFIX + "frame generation: frames can't be aimed, so all are shown as they are",
-					exception);
+			LOGGER.error(Foreshadow.LOG_PREFIX + "frame generation: frames can't be aimed", exception);
+			cannotAim();
 		}
 	}
 
@@ -300,7 +292,7 @@ final class VulkanPresenter extends Presenter {
 	/** @return null if that frame must be shown as it is. */
 	private Reaim aimOf(int copy, long slotStart, boolean first) {
 		FrameCapture.Captured frame = captured[copy];
-		return reaimVk == null || frame == null || frame.width() != window.width() || frame.height() != window.height()
+		return frame == null || frame.width() != window.width() || frame.height() != window.height()
 				? null : aim.aim(frame.pose(), slotStart, first);
 	}
 

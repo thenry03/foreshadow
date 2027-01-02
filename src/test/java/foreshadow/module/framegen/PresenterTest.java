@@ -35,6 +35,7 @@ class PresenterTest {
 		volatile CountDownLatch hang;
 		boolean windowGone;
 		boolean gpuBusy;
+		volatile boolean priorityRefused;
 		long frame;
 
 		/** The game's only context and its priority. */
@@ -50,6 +51,9 @@ class PresenterTest {
 
 				@Override
 				public int setPriority(int handle, int priority) {
+					if (priorityRefused && priority < 0) {
+						return 0xC0000022;
+					}
 					priorities.put(handle, priority);
 					return 0;
 				}
@@ -253,7 +257,36 @@ class PresenterTest {
 		presenter.frame();
 		presenter.stop();
 		assertEquals("refused", presenter.failure());
+		// that may pass
+		assertNull(presenter.lastingProblem());
 		assertEquals(List.of("attach", "detach", "free"), presenter.calls);
+	}
+
+	@Test
+	void withoutTheLowerPriorityFramesAreStillShown() throws InterruptedException {
+		FakePresenter presenter = new FakePresenter();
+		presenter.priorityRefused = true;
+		presenter.start();
+		presenter.frame();
+		assertTrue(presenter.enough.await(5, TimeUnit.SECONDS));
+		presenter.frame();
+		assertTrue(presenter.stop());
+		assertNull(presenter.failure());
+		assertEquals(Map.of(64, 0), presenter.priorities);
+	}
+
+	@Test
+	void framesThatCannotBeAimedEndItForGood() throws InterruptedException {
+		FakePresenter presenter = new FakePresenter();
+		presenter.start();
+		presenter.cannotAim();
+		for (int i = 0; i < 500 && !presenter.calls.contains("detach"); i++) {
+			Thread.sleep(10);
+		}
+		assertEquals(List.of("attach", "detach"), presenter.calls);
+		presenter.stop();
+		assertTrue(presenter.lastingProblem().contains("adjusted to the camera"), presenter.lastingProblem());
+		assertEquals(presenter.lastingProblem(), presenter.failure());
 	}
 
 	@Test

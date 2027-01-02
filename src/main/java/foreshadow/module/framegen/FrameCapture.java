@@ -12,22 +12,16 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
 import org.joml.Vector4f;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import foreshadow.Foreshadow;
 
 /**
  * What the presenter needs to show a frame as seen from somewhere else, taken while the game draws it: the camera, the
  * depth of the world and the hand, the picture before the GUI, and the GUI drawn once more over black and over white.
  * That gives the GUI apart from any picture: {@code black + (white - black) * picture}, inverted crosshair included.
  *
- * <p>A frame is not captured while a menu is open, in third person, without a shader pack and under nausea; after a
- * failure none is. The presenter shows such a frame as it is. Render thread.
+ * <p>A frame is not captured while a menu is open, in third person, without a shader pack, under nausea and after an
+ * error in it. The presenter shows such a frame as it is. Render thread.
  */
 public final class FrameCapture {
-	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
-
 	/**
 	 * One captured frame. Written before its copy is handed over and read after.
 	 *
@@ -40,6 +34,7 @@ public final class FrameCapture {
 	private final CameraPath path;
 	private final IntSupplier reserveCopy;
 	private final CaptureParts parts;
+	private final AimFailures failures;
 
 	private boolean frameStarted;
 	private long frameNanos;
@@ -50,15 +45,16 @@ public final class FrameCapture {
 	private boolean guiExpected;
 	private boolean guiCopied;
 	private boolean redrawing;
-	private boolean broken;
 	private long frames;
 	/** What all of this costs the render thread. */
 	private long renderThreadNanos;
 
 	/**
 	 * @param reserveCopy {@link Presenter#reserveCopy()}.
+	 * @param keepsFailing called if one frame after the other can't be captured.
 	 */
-	FrameCapture(CameraPath path, IntSupplier reserveCopy, CaptureParts parts) {
+	FrameCapture(CameraPath path, IntSupplier reserveCopy, CaptureParts parts, Runnable keepsFailing) {
+		failures = new AimFailures(keepsFailing);
 		this.parts = parts;
 		this.path = path;
 		this.reserveCopy = reserveCopy;
@@ -83,7 +79,7 @@ public final class FrameCapture {
 		try {
 			takePose(Minecraft.getInstance());
 		} catch (RuntimeException exception) {
-			stop(exception);
+			dropFrame(exception);
 		}
 	}
 
@@ -98,7 +94,7 @@ public final class FrameCapture {
 	/** {@code IrisRenderingPipeline.finalizeLevelRendering} RETURN: world and hand are drawn, the depth is still there. */
 	public void onLevelEnd() {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (broken || pose == null || minecraft.gui.screen() != null || minecraft.gui.overlay() != null
+		if (pose == null || minecraft.gui.screen() != null || minecraft.gui.overlay() != null
 				|| !minecraft.options.getCameraType().isFirstPerson()) {
 			return;
 		}
@@ -109,7 +105,7 @@ public final class FrameCapture {
 			}
 			timed(() -> parts.keepDepth(copy, main()));
 		} catch (RuntimeException exception) {
-			stop(exception);
+			dropFrame(exception);
 		}
 	}
 
@@ -123,7 +119,7 @@ public final class FrameCapture {
 			worldCopied = true;
 			guiExpected = true;
 		} catch (RuntimeException exception) {
-			stop(exception);
+			dropFrame(exception);
 		}
 	}
 
@@ -143,7 +139,7 @@ public final class FrameCapture {
 			timed(() -> parts.keepGui(copy, main(), redraw));
 			guiCopied = true;
 		} catch (RuntimeException exception) {
-			stop(exception);
+			dropFrame(exception);
 		} finally {
 			redrawing = false;
 		}
@@ -172,11 +168,9 @@ public final class FrameCapture {
 		return Minecraft.getInstance().gameRenderer.mainRenderTarget();
 	}
 
-	private void stop(RuntimeException exception) {
+	private void dropFrame(RuntimeException exception) {
 		forgetFrame();
-		broken = true;
-		LOGGER.error(Foreshadow.LOG_PREFIX + "frame generation: a frame could not be captured, so all are shown as they"
-				+ " are", exception);
+		failures.failed("a frame could not be captured", exception);
 	}
 
 	private void forgetFrame() {
@@ -196,6 +190,7 @@ public final class FrameCapture {
 	Captured finish(int finished) {
 		Captured captured = null;
 		if (worldCopied && finished == copy) {
+			failures.worked();
 			captured = new Captured(frames++, pose, main().width, main().height, guiCopied);
 		}
 		forgetFrame();
