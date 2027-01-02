@@ -1,5 +1,6 @@
 package foreshadow.module.framegen;
 
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -59,6 +60,7 @@ final class OpenGlPresenter extends Presenter {
 	private int framebuffer;
 	/** Null after a failure. */
 	private ReaimGl reaimGl;
+	private GpuTimer drawTimer;
 	private long countedNanos;
 	private ReaimGl.Shares shares;
 	private long aimed;
@@ -188,7 +190,9 @@ final class OpenGlPresenter extends Presenter {
 
 	@Override
 	String counts() {
-		return super.counts() + "; " + aimed + " aimed, " + plain + " plain" + (shares == null ? "" : ", " + shares);
+		return super.counts() + "; " + aimed + " aimed, " + plain + " plain" + (shares == null ? "" : ", " + shares)
+				+ (drawTimer == null ? "" : String.format(Locale.ROOT, "; aimed in %.3f ms on the GPU; ", drawTimer.meanMillis()))
+				+ capture.costs();
 	}
 
 	private static void deleteFences(FrameHandover.Copy copy) {
@@ -236,6 +240,7 @@ final class OpenGlPresenter extends Presenter {
 		}
 		WGLEXTSwapControl.wglSwapIntervalEXT(swapInterval);
 		framebuffer = GL33C.glGenFramebuffers();
+		drawTimer = new GpuTimer();
 		reaimGl = new ReaimGl();
 		countedNanos = System.nanoTime();
 		try {
@@ -292,7 +297,9 @@ final class OpenGlPresenter extends Presenter {
 			if (reaim == null) {
 				return false;
 			}
+			drawTimer.begin();
 			reaimGl.draw(WINDOW, width, height, frame.number(), frame.textures(), frame.gui(), reaim);
+			drawTimer.end();
 			if (slotStart - countedNanos > COUNT_NANOS) {
 				countedNanos = slotStart;
 				ReaimGl.Shares counted = reaimGl.count();
@@ -326,6 +333,9 @@ final class OpenGlPresenter extends Presenter {
 		}
 		if (reaimGl != null) {
 			reaimGl.delete();
+		}
+		if (drawTimer != null) {
+			drawTimer.delete();
 		}
 		GL33C.glDeleteFramebuffers(framebuffer);
 		GL.setCapabilities(null);

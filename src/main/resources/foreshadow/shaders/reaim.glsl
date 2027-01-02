@@ -16,6 +16,9 @@ const float SOFTEST = 8.0;
 const float MIRROR_DEPTH = 64.0;
 const int SOFT_SAMPLES = 16;
 
+// so far from the edge of something near, in pixels, the filter of worldAt() takes nothing from it
+const float EDGE_REACH = 3.0;
+
 ivec2 size;
 
 // 1 / distance of the surface at a pixel, 0 for the sky, HAND for the hand
@@ -25,6 +28,11 @@ float surfaceAt(vec2 at) {
 		return HAND;
 	}
 	return value <= 0.0 ? 0.0 : max(0.0, depthToNearness.x + value * depthToNearness.y);
+}
+
+// What around.frag knows about the tile a place lies in
+vec4 tileAt(vec2 at) {
+	return texelFetch(around, ivec2(clamp(at, vec2(0.0), vec2(size - 1))) / TILE, 0);
 }
 
 vec3 projected(vec3 ray, float nearness) {
@@ -46,12 +54,11 @@ vec2 find(vec3 ray) {
 	if (translation == vec3(0.0)) {
 		return atInfinity;
 	}
-	ivec2 tile = ivec2(clamp(atInfinity, vec2(0.0), vec2(size - 1))) / TILE;
-	float start = alongRay(ray, texelFetch(around, tile, 0).r);
+	float start = alongRay(ray, tileAt(atInfinity).x);
 	float pixels = distance(pixelOf(projected(ray, start)), atInfinity);
 	int steps = int(ceil(clamp(pixels, 1.0, float(MOST_STEPS))));
 	float ahead = start / float(steps);
-	vec2 inFront = atInfinity;
+	float lastInFront = -1.0;
 	for (int i = 0; i <= steps; i++) {
 		vec3 projection = projected(ray, start - ahead * float(i));
 		vec2 at = pixelOf(projection);
@@ -61,14 +68,34 @@ vec2 find(vec3 ray) {
 		}
 		float reached = (start - ahead * float(i)) / projection.z;
 		if (reached > surface) {
-			inFront = at;
+			lastInFront = float(i);
 		} else if (surface - reached <= 2.0 * ahead / projection.z + 0.02 * surface) {
-			return pixelOf(projected(ray, alongRay(ray, surface)));
+			vec2 met = pixelOf(projected(ray, alongRay(ray, surface)));
+			// not the edge of something the ray passes behind: there the surface ends before the ray gets to it
+			if (surface - reached <= 0.02 * surface || abs(surfaceAt(met) - surface) <= 0.1 * surface) {
+				return met;
+			}
 		}
 		// else the ray passes behind something nearer, and may come out again
 	}
-	// uncovered: what lies next to it in the background
-	return inFront;
+	if (lastInFront < 0.0) {
+		return atInfinity;
+	}
+	// uncovered: the background next to what hid it, all of it from the same place beside the edge
+	float before = start - ahead * lastInFront;
+	float behind = max(before - ahead, 0.0);
+	for (int i = 0; i < 4; i++) {
+		float between = 0.5 * (before + behind);
+		vec3 projection = projected(ray, between);
+		if (between / projection.z > surfaceAt(pixelOf(projection))) {
+			before = between;
+		} else {
+			behind = between;
+		}
+	}
+	vec2 edge = pixelOf(projected(ray, before));
+	vec2 back = pixelOf(projected(ray, start)) - edge;
+	return edge + back * min(EDGE_REACH / max(length(back), 0.01), 1.0);
 }
 
 bool filterMeetsHand(vec2 at) {
@@ -79,7 +106,7 @@ bool filterMeetsHand(vec2 at) {
 // Between the pixels of the picture, with Catmull-Rom weights: bilinear ones would blur every frame that is moved, and
 // the picture would flicker between sharp and soft. Five bilinear samples, the four corners left out
 vec3 worldAt(vec2 at) {
-	if (filterMeetsHand(at)) {
+	if (tileAt(at).y > 0.0 && filterMeetsHand(at)) {
 		// one pixel as it is, or the hand's outline would be drawn here
 		return texelFetch(world, clamp(ivec2(at), ivec2(0), size - 1), 0).rgb;
 	}
@@ -91,12 +118,17 @@ vec3 worldAt(vec2 at) {
 	vec2 after = part * part * (0.5 * part - 0.5);
 	vec2 between = center + second / middle;
 	vec2 pixel = 1.0 / vec2(size);
-	vec4 sum = vec4(textureLod(world, between * pixel, 0.0).rgb, 1.0) * middle.x * middle.y;
-	sum += vec4(textureLod(world, vec2(between.x, center.y - 1.0) * pixel, 0.0).rgb, 1.0) * middle.x * before.y;
-	sum += vec4(textureLod(world, vec2(between.x, center.y + 2.0) * pixel, 0.0).rgb, 1.0) * middle.x * after.y;
-	sum += vec4(textureLod(world, vec2(center.x - 1.0, between.y) * pixel, 0.0).rgb, 1.0) * before.x * middle.y;
-	sum += vec4(textureLod(world, vec2(center.x + 2.0, between.y) * pixel, 0.0).rgb, 1.0) * after.x * middle.y;
-	return clamp(sum.rgb / sum.a, 0.0, 1.0);
+	vec3 inside = textureLod(world, between * pixel, 0.0).rgb;
+	vec3 below = textureLod(world, vec2(between.x, center.y - 1.0) * pixel, 0.0).rgb;
+	vec3 above = textureLod(world, vec2(between.x, center.y + 2.0) * pixel, 0.0).rgb;
+	vec3 left = textureLod(world, vec2(center.x - 1.0, between.y) * pixel, 0.0).rgb;
+	vec3 right = textureLod(world, vec2(center.x + 2.0, between.y) * pixel, 0.0).rgb;
+	vec4 sum = vec4(inside, 1.0) * middle.x * middle.y + vec4(below, 1.0) * middle.x * before.y
+			+ vec4(above, 1.0) * middle.x * after.y + vec4(left, 1.0) * before.x * middle.y
+			+ vec4(right, 1.0) * after.x * middle.y;
+	// the weights below 0 draw halos at outlines: nothing brighter or darker than what was read
+	return clamp(sum.rgb / sum.a, min(inside, min(min(below, above), min(left, right))),
+			max(inside, max(max(below, above), max(left, right))));
 }
 
 // What the hand covers is unknown: the picture next to the hand instead, mirrored at the hand's edge
@@ -173,14 +205,19 @@ vec4 reaimed(ivec2 here, out vec4 fate) {
 	if (max(moved.x, moved.y) < UNMOVED) {
 		return shown;
 	}
+	fate.b = 1.0;
+	vec3 picture = beyond > 0.0 ? softWorldAt(source, beyond) : worldAt(source);
+	if (tileAt(middle).z == 0.0) {
+		return vec4(picture, shown.a);
+	}
 	vec4 black = gui ? texelFetch(guiBlack, here, 0) : vec4(0.0);
 	vec4 through = gui ? texelFetch(guiWhite, here, 0) - black : vec4(1.0);
 	vec3 error = abs(black.rgb + through.rgb * texelFetch(world, here, 0).rgb - shown.rgb);
 	// something drew here in another way: the pixel stays as it was shown
 	if (max(error.r, max(error.g, error.b)) > GUI_TOLERANCE) {
+		fate.b = 0.0;
 		fate.a = 1.0;
 		return shown;
 	}
-	fate.b = 1.0;
-	return vec4(black.rgb + through.rgb * (beyond > 0.0 ? softWorldAt(source, beyond) : worldAt(source)), shown.a);
+	return vec4(black.rgb + through.rgb * picture, shown.a);
 }

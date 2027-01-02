@@ -42,7 +42,7 @@ final class ReaimWindowCheck {
 	private static final int FRAME = 1;
 	private static final int GUI_BLACK = 2;
 	private static final int GUI_WHITE = 3;
-	private static final int TIMED_DRAWS = 200;
+	private static final int TIMED_DRAWS = 100;
 	/** In pixels: how far "beside the hand" goes, and the strips at the left and right edge. */
 	private static final int BESIDE = 96;
 	private static final int STRIP = 64;
@@ -65,6 +65,17 @@ final class ReaimWindowCheck {
 	private static final int GROUND_FROM = 420;
 	private static final int GROUND_TO = 560;
 	private static final int EDGE = 32;
+	/** What a pixel may lie outside the range of the true ones around it. */
+	private static final int HALO = 6;
+	/** In percent of all pixels, for a turn: 0.29 without the limit in worldAt(). */
+	private static final double MOST_HALOS = 0.2;
+	/** For a fast step aside: 2.36 with lines of the poles' colour in the background they hid. */
+	private static final double MOST_AT_POLES = 2.2;
+	/** Around the thin poles in the picture, above the near box and away from the hand. */
+	private static final int POLES_LEFT = 200;
+	private static final int POLES_RIGHT = 1300;
+	private static final int POLES_BOTTOM = 300;
+	private static final int POLES_TOP = 760;
 
 	private static final String SCENE_VERTEX = """
 			#version 330 core
@@ -182,6 +193,11 @@ final class ReaimWindowCheck {
 		GL.createCapabilities();
 		System.out.println(GL33C.glGetString(GL33C.GL_RENDERER) + ", " + WIDTH + "x" + HEIGHT);
 		makeTargets();
+		System.out.printf(Locale.ROOT, "copy of a picture %.3f ms, of the depth %.3f ms%n", millis(() -> {
+			GL33C.glBindFramebuffer(GL33C.GL_READ_FRAMEBUFFER, framebuffers[WORLD]);
+			GL33C.glBindFramebuffer(GL33C.GL_DRAW_FRAMEBUFFER, framebuffers[FRAME]);
+			GL33C.glBlitFramebuffer(0, 0, WIDTH, HEIGHT, 0, 0, WIDTH, HEIGHT, GL33C.GL_COLOR_BUFFER_BIT, GL33C.GL_NEAREST);
+		}), millis(ReaimWindowCheck::copyDepth));
 		sceneProgram = sceneProgram();
 		ReaimGl reaimGl = new ReaimGl();
 		reaimGl.create();
@@ -200,6 +216,8 @@ final class ReaimWindowCheck {
 		boolean allFit = true;
 		boolean besideFits = false;
 		boolean edgeFits = false;
+		boolean cleanAtOutlines = true;
+		// in steps that leave numbers below it for the timed draws
 		long frame = 0;
 		for (Motion motion : motions) {
 			Shot captured = shot(new Motion("", 5, -4, 0.1, 1.62, 0, 0.02));
@@ -214,16 +232,17 @@ final class ReaimWindowCheck {
 					textures[GUI_BLACK], textures[GUI_WHITE]);
 			GL33C.glDisable(GL33C.GL_DEPTH_TEST);
 			Reaim reaim = Reaim.of(captured.pose(), wanted.pose());
-			double[] millis = new double[TIMED_DRAWS];
-			int query = GL33C.glGenQueries();
-			for (int i = 0; i < TIMED_DRAWS; i++) {
-				// every draw as for a new frame: the tiles are made again
-				GL33C.glBeginQuery(GL33C.GL_TIME_ELAPSED, query);
-				reaimGl.draw(framebuffers[4], WIDTH, HEIGHT, frame++, source, true, reaim);
-				GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
-				millis[i] = GL33C.glGetQueryObjectui64(query, GL33C.GL_QUERY_RESULT) / 1e6;
-			}
-			Arrays.sort(millis);
+			long timedFrame = frame += 2 * TIMED_DRAWS;
+			double again = millis(() -> reaimGl.draw(framebuffers[4], WIDTH, HEIGHT, timedFrame, source, true, reaim));
+			// a new frame every time: the tiles are made again
+			double first = millis(new Runnable() {
+				private long next = timedFrame;
+
+				@Override
+				public void run() {
+					reaimGl.draw(framebuffers[4], WIDTH, HEIGHT, --next, source, true, reaim);
+				}
+			});
 			// the first count has no result yet
 			reaimGl.count();
 			ReaimGl.Shares shares = reaimGl.count();
@@ -238,9 +257,8 @@ final class ReaimWindowCheck {
 			drawScene(5, FRAME, wanted, false);
 			byte[] truth = read(5);
 			stillIsExact |= motion.name.equals("none") && Arrays.equals(aimed, truth);
-			System.out.printf(Locale.ROOT, "%-14s re-aimed %s | unchanged %s | %.3f ms (p95 %.3f)%n", motion.name,
-					difference(aimed, truth), difference(unchanged, truth), millis[TIMED_DRAWS / 2],
-					millis[TIMED_DRAWS * 95 / 100]);
+			System.out.printf(Locale.ROOT, "%-14s re-aimed %s | unchanged %s | %.3f ms, as a new frame %.3f%n", motion.name,
+					difference(aimed, truth), difference(unchanged, truth), again, first);
 			System.out.printf(Locale.ROOT, "%14s %s%n", "", shares);
 			for (int target = WORLD; target <= GUI_WHITE; target++) {
 				drawScene(target, target, captured, true, HAND_COLOURS[1]);
@@ -255,25 +273,62 @@ final class ReaimWindowCheck {
 			besideFits |= motion.name.equals("turn") && beside < MOST_LEFT_BESIDE;
 			double detail = edgeDetail(aimed) / edgeDetail(truth);
 			edgeFits |= motion.name.equals("turn") && detail > LEAST_EDGE_DETAIL && detail < MOST_EDGE_DETAIL;
+			double halos = halos(aimed, truth);
+			double atPoles = meanAtPoles(aimed, truth);
+			cleanAtOutlines &= !(motion.name.equals("turn") && halos > MOST_HALOS)
+					&& !(motion.name.equals("strafe-fast") && atPoles > MOST_AT_POLES);
 			System.out.printf(Locale.ROOT, "%14s beside the hand %.2f, unchanged %.2f | left and right edge %.2f, unchanged %.2f"
-					+ " | edge detail %.2f | taken from the hand: %d pixels%n", "", meanBeside(aimed, truth),
-					meanBeside(unchanged, truth), meanAtEdges(aimed, truth), meanAtEdges(unchanged, truth), detail, leaks);
+					+ " | edge detail %.2f | taken from the hand: %d pixels | halos %.3f %% | at the poles %.2f%n", "", meanBeside(aimed, truth),
+					meanBeside(unchanged, truth), meanAtEdges(aimed, truth), meanAtEdges(unchanged, truth), detail, leaks,
+					halos, atPoles);
 			if (arguments.length > 0) {
 				save(truth, new File(arguments[0], motion.name + "-wanted.png"));
 				save(aimed, new File(arguments[0], motion.name + "-reaimed.png"));
 			}
 		}
+		boolean timerFits = timerFits();
 		reaimGl.delete();
 		int error = GL33C.glGetError();
 		System.out.println("without motion identical: " + stillIsExact + ", from the second context the same: "
 				+ sameFromSecond + ", shares as expected: " + sharesFit + ", most pixels taken from the hand: " + mostLeaks
 				+ ", every motion " + (allFit ? "right" : "WRONG")
 				+ ", beside the hand " + (besideFits ? "right" : "WRONG") + ", edge " + (edgeFits ? "right" : "WRONG")
-				+ ", GL error " + error);
+				+ ", outlines " + (cleanAtOutlines ? "right" : "WRONG") + ", timer " + (timerFits ? "right" : "WRONG") + ", GL error " + error);
 		SDLVideo.SDL_DestroyWindow(window);
 		SDLInit.SDL_Quit();
-		boolean pictureFits = allFit && mostLeaks <= MOST_LEAKS && besideFits && edgeFits;
+		boolean pictureFits = allFit && mostLeaks <= MOST_LEAKS && besideFits && edgeFits && cleanAtOutlines && timerFits;
 		System.exit(stillIsExact && sameFromSecond && sharesFit && pictureFits && error == GL33C.GL_NO_ERROR ? 0 : 1);
+	}
+
+	/** {@link GpuTimer} against the other kind of query. */
+	private static boolean timerFits() {
+		GpuTimer timer = new GpuTimer();
+		double expected = millis(ReaimWindowCheck::copyDepth);
+		for (int i = 0; i < TIMED_DRAWS; i++) {
+			timer.begin();
+			copyDepth();
+			timer.end();
+			GL33C.glFinish();
+		}
+		timer.begin();
+		timer.delete();
+		return timer.meanMillis() > 0.5 * expected && timer.meanMillis() < 2 * expected;
+	}
+
+	/** The median time the GPU takes. */
+	private static double millis(Runnable work) {
+		double[] millis = new double[TIMED_DRAWS];
+		int query = GL33C.glGenQueries();
+		// the first ones only wake the GPU up
+		for (int i = -TIMED_DRAWS; i < TIMED_DRAWS; i++) {
+			GL33C.glBeginQuery(GL33C.GL_TIME_ELAPSED, query);
+			work.run();
+			GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
+			millis[Math.max(i, 0)] = GL33C.glGetQueryObjectui64(query, GL33C.GL_QUERY_RESULT) / 1e6;
+		}
+		GL33C.glDeleteQueries(query);
+		Arrays.sort(millis);
+		return millis[TIMED_DRAWS / 2];
 	}
 
 	private static void require(boolean worked) {
@@ -475,6 +530,37 @@ final class ReaimWindowCheck {
 
 	private static double meanAtEdges(byte[] one, byte[] other) {
 		return mean(one, other, i -> (i % WIDTH < STRIP || i % WIDTH >= WIDTH - STRIP) && !isHand(i % WIDTH, i / WIDTH));
+	}
+
+	/** Pixels clearly brighter or darker than everything around them in the true picture: halos of the filter. */
+	private static double halos(byte[] aimed, byte[] truth) {
+		return 100.0 * IntStream.range(0, WIDTH * HEIGHT).parallel().filter(i -> {
+			int x = i % WIDTH;
+			int y = i / WIDTH;
+			if (x < BESIDE || y < 2 || x >= WIDTH - BESIDE || y >= HEIGHT - 2 || isHand(x, y) || isBesideHand(x, y)) {
+				return false;
+			}
+			for (int channel = 0; channel < 3; channel++) {
+				int least = 255;
+				int most = 0;
+				for (int near = 0; near < 25; near++) {
+					int value = truth[(i + (near / 5 - 2) * WIDTH + near % 5 - 2) * 4 + channel] & 0xff;
+					least = Math.min(least, value);
+					most = Math.max(most, value);
+				}
+				int value = aimed[i * 4 + channel] & 0xff;
+				if (value > most + HALO || value < least - HALO) {
+					return true;
+				}
+			}
+			return false;
+		}).count() / (WIDTH * HEIGHT);
+	}
+
+	/** Around the thin poles, where what they hid comes into view. */
+	private static double meanAtPoles(byte[] one, byte[] other) {
+		return mean(one, other, i -> i % WIDTH >= POLES_LEFT && i % WIDTH < POLES_RIGHT && i / WIDTH >= POLES_BOTTOM
+				&& i / WIDTH < POLES_TOP);
 	}
 
 	private static double mean(byte[] one, byte[] other, IntPredicate chosen) {

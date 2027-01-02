@@ -109,7 +109,7 @@ final class ReaimGl {
 			// bound again every time: that is what makes the other context's changes to a texture visible here
 			GL33C.glActiveTexture(GL33C.GL_TEXTURE0 + unit);
 			GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, names[unit]);
-			GL33C.glBindSampler(unit, unit == 1 ? linearSampler : nearestSampler);
+			GL33C.glBindSampler(unit, unit <= 1 ? linearSampler : nearestSampler);
 		}
 		if (frame != tiledFrame) {
 			tiledFrame = frame;
@@ -184,8 +184,8 @@ final class ReaimGl {
 		height = newHeight;
 		tiledFrame = -1;
 		target(AROUND_UNIT, countTexture, countFramebuffer, GL33C.GL_RGBA8, width / COUNT_STRIDE, height / COUNT_STRIDE);
-		target(NEAREST_UNIT, nearestTexture, nearestFramebuffer, GL33C.GL_R32F, tiles(width), tiles(height));
-		target(AROUND_UNIT, aroundTexture, aroundFramebuffer, GL33C.GL_R32F, tiles(width), tiles(height));
+		target(NEAREST_UNIT, nearestTexture, nearestFramebuffer, GL33C.GL_RGBA16F, tiles(width), tiles(height));
+		target(AROUND_UNIT, aroundTexture, aroundFramebuffer, GL33C.GL_RGBA16F, tiles(width), tiles(height));
 		GL33C.glBindBuffer(GL33C.GL_PIXEL_PACK_BUFFER, countBuffer);
 		GL33C.glBufferData(GL33C.GL_PIXEL_PACK_BUFFER,
 				(long) (width / COUNT_STRIDE) * (height / COUNT_STRIDE) * CHANNELS, GL33C.GL_STREAM_READ);

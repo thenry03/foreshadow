@@ -1,6 +1,7 @@
 package foreshadow.module.framegen;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 
@@ -59,6 +60,11 @@ public final class FrameCapture {
 	private boolean redrawing;
 	private boolean broken;
 	private long frames;
+	// What capturing costs: the three parts of a frame on the GPU, and all of them on the render thread
+	private final GpuTimer depthTimer = new GpuTimer();
+	private final GpuTimer worldTimer = new GpuTimer();
+	private final GpuTimer guiTimer = new GpuTimer();
+	private long renderThreadNanos;
 
 	/**
 	 * @param reserveCopy {@link Presenter#reserveCopy()}.
@@ -106,7 +112,7 @@ public final class FrameCapture {
 		try {
 			RenderTarget main = main();
 			RenderTarget world = target(worlds, main.getDepthTexture().getFormat());
-			OpenGlPresenter.withOpenMasks(() -> world.copyDepthFrom(main));
+			timed(depthTimer, () -> OpenGlPresenter.withOpenMasks(() -> world.copyDepthFrom(main)));
 		} catch (RuntimeException exception) {
 			stop(exception);
 		}
@@ -119,7 +125,7 @@ public final class FrameCapture {
 		}
 		try {
 			RenderTarget world = worlds[copy];
-			OpenGlPresenter.withOpenMasks(() -> world.copyColorFrom(main()));
+			timed(worldTimer, () -> OpenGlPresenter.withOpenMasks(() -> world.copyColorFrom(main())));
 			worldCopied = true;
 			guiExpected = true;
 		} catch (RuntimeException exception) {
@@ -140,14 +146,31 @@ public final class FrameCapture {
 		guiExpected = false;
 		redrawing = true;
 		try {
-			redraw(redraw, guisOverBlack, 0);
-			redraw(redraw, guisOverWhite, 1);
+			timed(guiTimer, () -> {
+				redraw(redraw, guisOverBlack, 0);
+				redraw(redraw, guisOverWhite, 1);
+			});
 			guiCopied = true;
 		} catch (RuntimeException exception) {
 			stop(exception);
 		} finally {
 			redrawing = false;
 		}
+	}
+
+	private void timed(GpuTimer timer, Runnable part) {
+		long start = System.nanoTime();
+		timer.begin();
+		part.run();
+		timer.end();
+		renderThreadNanos += System.nanoTime() - start;
+	}
+
+	/** What capturing a frame costs on average. */
+	String costs() {
+		return String.format(Locale.ROOT, "capture on the GPU: depth %.3f, world %.3f, GUI %.3f ms; on the render thread"
+				+ " %.3f ms", depthTimer.meanMillis(), worldTimer.meanMillis(), guiTimer.meanMillis(),
+				frames == 0 ? 0 : renderThreadNanos / 1e6 / frames);
 	}
 
 	private void redraw(Consumer<RenderTarget> redraw, RenderTarget[] guis, float background) {
@@ -214,6 +237,9 @@ public final class FrameCapture {
 	}
 
 	void free() {
+		depthTimer.delete();
+		worldTimer.delete();
+		guiTimer.delete();
 		for (RenderTarget[] targets : List.of(worlds, guisOverBlack, guisOverWhite)) {
 			for (RenderTarget target : targets) {
 				if (target != null) {
