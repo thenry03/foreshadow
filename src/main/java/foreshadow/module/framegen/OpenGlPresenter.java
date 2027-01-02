@@ -1,5 +1,7 @@
 package foreshadow.module.framegen;
 
+import java.util.concurrent.TimeUnit;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.backend.api.CommandEncoderBackend;
@@ -14,6 +16,10 @@ import org.lwjgl.opengl.WGLARBCreateContextProfile;
 import org.lwjgl.opengl.WGLEXTSwapControl;
 import org.lwjgl.system.Platform;
 import org.lwjgl.system.windows.GDI32;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import foreshadow.Foreshadow;
 
 /**
  * The presenter thread with OpenGL: a second context on the game's window that shares its textures and fences. Its marks
@@ -23,8 +29,11 @@ import org.lwjgl.system.windows.GDI32;
  * the current one. {@code wglCreateContextAttribsARB} leaves the game's context alone.
  */
 final class OpenGlPresenter extends Presenter {
+	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 	private static final int WINDOW = 0;
 	private static final long NO_FENCE = 0;
+	/** A lowered priority left alone makes the screen wait about five times a second. */
+	private static final long LOWER_AGAIN_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
 
 	private final int width;
 	private final int height;
@@ -38,6 +47,8 @@ final class OpenGlPresenter extends Presenter {
 	/** Written by the render thread before a copy is handed over, read by the presenter thread after. */
 	private final GpuTexture[] copies = new GpuTexture[FrameHandover.COPIES];
 	private final int[] colorMask = new int[4];
+	private final GpuContexts gameContexts;
+	private long loweredNanos;
 	/** Presenter thread. */
 	private int framebuffer;
 
@@ -56,6 +67,11 @@ final class OpenGlPresenter extends Presenter {
 		long gameContext = WGL.wglGetCurrentContext(null);
 		require(deviceContext != 0 && gameContext != 0 && GL.getCapabilitiesWGL().WGL_ARB_create_context_profile
 				&& GL.getCapabilitiesWGL().WGL_EXT_swap_control, "The graphics driver can't share the window.");
+		// before there is a second context: that one keeps its priority
+		long start = System.nanoTime();
+		gameContexts = GpuContexts.ofThisProcess();
+		LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}, found in {} ms", gameContexts,
+				TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
 		swapInterval = WGLEXTSwapControl.wglGetSwapIntervalEXT();
 		// both contexts must agree on this, or the colours of the window change
 		srgb = GL33C.glIsEnabled(GL33C.GL_FRAMEBUFFER_SRGB);
@@ -84,6 +100,7 @@ final class OpenGlPresenter extends Presenter {
 
 	@Override
 	protected void copy(CommandEncoderBackend encoder, GpuTexture frame, FrameHandover.Copy into) {
+		lowerGame();
 		known[into.index] = into;
 		deleteFences(into);
 		int frameWidth = frame.getWidth(0);
@@ -107,8 +124,25 @@ final class OpenGlPresenter extends Presenter {
 		GL33C.glFlush();
 	}
 
+	private void lowerGame() {
+		long now = System.nanoTime();
+		if (loweredNanos != 0 && now - loweredNanos < LOWER_AGAIN_NANOS) {
+			return;
+		}
+		loweredNanos = now;
+		String problem = gameContexts.restore();
+		problem = problem == null ? gameContexts.lower() : problem;
+		if (problem != null) {
+			fail(problem);
+		}
+	}
+
 	@Override
 	protected void free() {
+		String lowered = gameContexts.toString();
+		String problem = gameContexts.restore();
+		LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation: {}, then {}", lowered,
+				problem == null ? gameContexts : problem);
 		WGL.wglDeleteContext(null, context);
 		for (int i = 0; i < copies.length; i++) {
 			if (copies[i] != null) {
@@ -182,9 +216,12 @@ final class OpenGlPresenter extends Presenter {
 				GL33C.GL_COLOR_BUFFER_BIT, GL33C.GL_NEAREST);
 		delete(copy.shown);
 		copy.shown = fence();
+		done(StepTimes.Step.DRAW);
 		int error = GL33C.glGetError();
 		require(error == GL33C.GL_NO_ERROR, "OpenGL error 0x" + Integer.toHexString(error));
+		done(StepTimes.Step.CHECK);
 		require(GDI32.SwapBuffers(null, deviceContext), "the window could not be updated");
+		done(StepTimes.Step.SHOW);
 		return true;
 	}
 

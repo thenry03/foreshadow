@@ -102,7 +102,7 @@ class PresenterTest {
 			presenter.frame();
 		}
 		presenter.stop();
-		assertTrue(presenter.failure().contains("no more"));
+		assertEquals("java.lang.IllegalStateException: no more", presenter.failure());
 		assertEquals(List.of("attach", "detach", "free"), presenter.calls);
 	}
 
@@ -120,5 +120,16 @@ class PresenterTest {
 		presenter.stop();
 		assertEquals(1, presenter.shown.size());
 		assertNull(presenter.failure());
+	}
+
+	@Test
+	void aProblemOfTheCopyEndsItToo() {
+		FakePresenter presenter = new FakePresenter();
+		presenter.start();
+		presenter.fail("refused");
+		presenter.frame();
+		presenter.stop();
+		assertEquals("refused", presenter.failure());
+		assertEquals(List.of("attach", "detach", "free"), presenter.calls);
 	}
 }

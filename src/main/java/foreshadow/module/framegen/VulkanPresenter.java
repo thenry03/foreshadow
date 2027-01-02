@@ -168,10 +168,13 @@ final class VulkanPresenter extends Presenter {
 			}
 			copy.shown = number;
 			presents = number;
+			done(StepTimes.Step.DRAW);
 			VkPresentInfoKHR info = VkPresentInfoKHR.calloc(stack).sType$Default()
 					.pWaitSemaphores(stack.longs(window.presentSemaphores()[index])).swapchainCount(1)
 					.pSwapchains(stack.longs(window.swapchain())).pImageIndices(stack.ints(index));
-			return usable(KHRSwapchain.vkQueuePresentKHR(queue.vkQueue(), info), "show a frame");
+			int result = KHRSwapchain.vkQueuePresentKHR(queue.vkQueue(), info);
+			done(StepTimes.Step.SHOW);
+			return usable(result, "show a frame");
 		}
 	}
 
