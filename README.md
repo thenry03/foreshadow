@@ -187,16 +187,19 @@ The F3 screen shows the version, whether both features are on, and the real and 
 - The edges of the screen can warp in very fast turns, and there can be slight ghosting around an item in the hand, such as a torch.
 - Short hiccups are possible, for example while flying into new terrain.
 - In third person and while a menu is open, frames are only repeated and not adjusted to the camera.
+- It keeps running in menus and while the game is paused, so it uses more power there too.
 - With OpenGL it only works on Windows. With Vulkan, the graphics card needs a free compute queue. If something is missing, it stays off and says why.
-- On Windows, the game's work on the graphics card gets a lower priority while frame generation runs, so that the extra frames arrive on time. This is undone when it stops.
+- With Vulkan, it doesn't work while Minecraft's option "Prefer DXGI Present" is on. That option is off by default.
+- On Windows, the game's work on the graphics card gets a lower priority while frame generation runs, so that the extra frames arrive on time. This is undone when it stops. It may cause stutter in overlays, or lower fps next to another heavy program. I haven't tested this.
+- If the window gives no image for about a second, frame generation may restart, or turn itself off until the game restarts. A chat message says so when it stays off.
 
 ### Both
 
 - With other versions of Iris or Sodium, Foreshadow stays off.
 
-**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4, Complementary Unbound, BSL and Photon were only tested on the laptop, and BSL and Photon only on HIGH. Those tests were on Minecraft 26.3. On 26.4.1, only Complementary Unbound has been tested so far, on the laptop: the shadow cache on HIGH and frame generation on HIGH and ULTRA, each with OpenGL and Vulkan. During play testing on Minecraft 26.3, I didn't notice any visual difference between shadow caching on and off.
+**Tested on:** two Windows 11 computers, the benchmark one (RTX 5060 Laptop) and another one with an RTX 4070 Super. Sodium 0.9.4, Complementary Unbound, BSL and Photon were only tested on the laptop, and BSL and Photon only on HIGH. Those tests were on Minecraft 26.3. On 26.4.1, everything was tested on the laptop, and mostly with Complementary Unbound: the shadow cache on HIGH and frame generation on HIGH and ULTRA, each with OpenGL and Vulkan. Reimagined, BSL and Photon only got a short check of both features on HIGH, with Vulkan, and Photon also with OpenGL. They ran without errors. Resizing and minimising the window, switching fullscreen and Alt+Tab worked with frame generation on, with both APIs. During play testing on Minecraft 26.3, I didn't notice any visual difference between shadow caching on and off.
 
-**Not tested yet:** the other three shaderpacks on Minecraft 26.4.1 (Photon's Modrinth page doesn't list 26.4 yet), AMD and Intel GPUs, laptops that switch between two graphics chips, Linux, macOS, multiplayer servers and long sessions. Frame generation hasn't been tested with overlays such as OBS and Discord, with HDR, or while resizing the window either. I used an earlier version with many other mods, but I haven't tested this release with them. Reports about any of these are welcome.
+**Not tested yet:** longer play with the other three shaderpacks on Minecraft 26.4.1 (Photon's Modrinth page doesn't list 26.4 yet), the profile MEDIUM on 26.4.1, AMD and Intel GPUs, laptops that switch between two graphics chips, Linux, macOS, multiplayer servers and long sessions. Frame generation hasn't been tested with overlays such as OBS and Discord, with HDR, or with a second screen either. I used an earlier version with many other mods, but I haven't tested this release with them. Reports about any of these are welcome.
 
 ## FAQ
 
@@ -207,7 +210,7 @@ Not pixel for pixel. The shadows of waving plants can be up to two frames old, f
 Run `/foreshadow` to see the reason. The most likely one is that the shaderpack isn't on HIGH or MEDIUM. It can also be coloured lighting, another changed shader option, a different shaderpack file, a different version of Iris or Sodium, an incompatible mod, or being in the Nether.
 
 **Does it work with other shaderpacks?**
-It works with Complementary Reimagined, Complementary Unbound, BSL and Photon. Others can be used with Foreshadow installed, but the cache stays off. Frame generation isn't tied to these four, but it has only been tested with Complementary Unbound.
+It works with Complementary Reimagined, Complementary Unbound, BSL and Photon. Others can be used with Foreshadow installed, but the cache stays off. Frame generation isn't tied to these four, but it has only been tested with them, and mostly with Complementary Unbound.
 
 **Does it work on AMD, Intel, Linux or macOS?**
 I don't know yet. I've only tested it on Windows 11 with NVIDIA graphics cards.

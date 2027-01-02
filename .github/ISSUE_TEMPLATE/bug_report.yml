@@ -9,7 +9,7 @@ body:
 
         **Is the shadow cache off?** That is expected with any profile except HIGH and MEDIUM, with coloured lighting, with some changed shader options, with any shaderpack other than Complementary Reimagined, Complementary Unbound, BSL and Photon, with an unpacked shaderpack folder, with a renamed zip of a version that hasn't been tested, with other versions of Iris or Sodium, next to Distant Horizons, Voxy or Colorwheel, and in the Nether.
 
-        **Is frame generation off?** That is the default. It also waits while no shaderpack is in use, pauses while the game's window isn't the active one, and with OpenGL it only works on Windows.
+        **Is frame generation off?** That is the default. It also waits while no shaderpack is in use, pauses while the game's window isn't the active one, with OpenGL it only works on Windows, and with Vulkan it doesn't work while Minecraft's option "Prefer DXGI Present" is on.
 
         **Before you paste a log, remove personal data.** Logs can contain your computer user name (in paths such as `C:\Users\name`), your Minecraft name, server addresses and chat messages. Everything you post here is public.
 

@@ -259,7 +259,7 @@ public final class FrameGenModule extends Module {
 	@Override
 	public void onSwitched(boolean on) {
 		// the player may choose a pack before the chat is seen
-		ChatNotices.INSTANCE.tellWhenShown(() -> on == enabled() ? answer(on, failureReason(), Iris.isPackInUseQuick())
+		ChatNotices.INSTANCE.tellWhenShown(() -> on == enabled() ? answer(on, reason(), Iris.isPackInUseQuick())
 				: null);
 	}
 
@@ -276,12 +276,24 @@ public final class FrameGenModule extends Module {
 
 	/** One line for the player: whether it works now, and if not, why. */
 	public String status() {
-		return status(enabled(), failureReason(), Iris.isPackInUseQuick());
+		return status(enabled(), reason(), Iris.isPackInUseQuick());
 	}
 
 	/** Real and shown frames of the last second, or null while no extra frames are shown. Render thread. */
 	public String framesPerSecond() {
 		return presenter == null ? null : presenter.framesPerSecond();
+	}
+
+	/** What keeps it from running, or null. */
+	static String reason(String failure, boolean dxgi) {
+		return failure == null && dxgi
+				? "It doesn't work with \"Prefer DXGI Present\": switch that off in Video Settings and restart the game."
+				: failure;
+	}
+
+	/** With Vulkan, the game can show its frames through DirectX. Then it has another kind of window, without our hooks. */
+	private String reason() {
+		return reason(failureReason(), Minecraft.getInstance().windowSurface().isDXGI());
 	}
 
 	static String status(boolean on, String failure, boolean packInUse) {
