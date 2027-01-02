@@ -30,6 +30,20 @@ class CameraPathTest {
 	}
 
 	@Test
+	void theSpeedOfATurnIsThatOfTheLastFrames() {
+		assertEquals(0, path.degreesPerSecond());
+		add(0, 0, 0);
+		assertEquals(0, path.degreesPerSecond());
+		for (int frame = 1; frame <= 10; frame++) {
+			add(frame * FRAME, frame, 0);
+		}
+		assertEquals(100, path.degreesPerSecond(), 1e-3);
+		add(11 * FRAME, 10, 0);
+		add(12 * FRAME, 10, 0);
+		assertEquals(0, path.degreesPerSecond(), 1e-3);
+	}
+
+	@Test
 	void steadyTurnIsEvenBetweenAndPastThePoses() {
 		for (int i = 0; i < 6; i++) {
 			add(i * FRAME, 2 * i, 0);

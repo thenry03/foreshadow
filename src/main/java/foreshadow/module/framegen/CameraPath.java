@@ -20,6 +20,7 @@ final class CameraPath {
 	/** No mouse turns further between two frames that anyone could follow. */
 	private static final double MOST_DEGREES = 60;
 	private static final long LONGEST_GAP_NANOS = 250_000_000L;
+	private static final long LATELY_NANOS = 20_000_000L;
 	private static final double NANOS_PER_SECOND = 1e9;
 
 	private final Deque<CameraPose> poses = new ArrayDeque<>();
@@ -59,6 +60,19 @@ final class CameraPath {
 		return gap <= 0 || gap > LONGEST_GAP_NANOS
 				|| last.blocksTo(pose) > MOST_BLOCKS_AT_ONCE + MOST_BLOCKS_PER_SECOND * gap / NANOS_PER_SECOND
 				|| last.degreesTo(pose) > MOST_DEGREES;
+	}
+
+	/** How fast the camera has turned lately: one frame alone would follow every jerk of the mouse. */
+	synchronized double degreesPerSecond() {
+		CameraPose newest = poses.peekLast();
+		for (var newestFirst = poses.descendingIterator(); newestFirst.hasNext();) {
+			CameraPose pose = newestFirst.next();
+			long nanos = newest.nanos() - pose.nanos();
+			if (nanos >= LATELY_NANOS || nanos > 0 && pose == poses.peekFirst()) {
+				return pose.degreesTo(newest) * NANOS_PER_SECOND / nanos;
+			}
+		}
+		return 0;
 	}
 
 	/**

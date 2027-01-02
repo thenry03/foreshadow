@@ -3,8 +3,10 @@ package foreshadow.module.framegen;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 class SlotAimTest {
@@ -43,6 +45,37 @@ class SlotAimTest {
 			assertArrayEquals(turn(DEGREES_PER_FRAME), aim.aim(shown, slot + SLOT, false).homography(), 1e-5f);
 			shown = next;
 		}
+	}
+
+	@Test
+	void aFastTurnIsNotAimedAhead() {
+		double degrees = 8;
+		CameraPose shown = path.add(this, pose(0, 0, 0));
+		for (int frame = 1; frame < 30; frame++) {
+			CameraPose next = path.add(this, pose(frame * FRAME, frame * degrees, 0));
+			long slot = shown.nanos() + DELAY;
+			Reaim first = aim.aim(shown, slot, true);
+			Reaim second = aim.aim(shown, slot + SLOT, false);
+			if (frame > 10) {
+				assertArrayEquals(turn(0), first.homography(), 1e-5f);
+				assertArrayEquals(turn(degrees / 2), second.homography(), 1e-5f);
+			}
+			shown = next;
+		}
+	}
+
+	@Test
+	void howFarAheadChangesSlowlyOrTheCameraWouldJump() {
+		path.add(this, pose(0, 0, 0));
+		long before = aim.ahead(DELAY);
+		assertEquals(SLOT, before);
+		path.add(this, pose(FRAME, 20, 0));
+		for (int slot = 1; slot < 30; slot++) {
+			long now = aim.ahead(DELAY + slot * SLOT);
+			assertTrue(now <= before && before - now <= SLOT / 8, before + " then " + now);
+			before = now;
+		}
+		assertEquals(0, before);
 	}
 
 	@Test
