@@ -2,6 +2,31 @@
 
 This file lists the notable changes in each version of Foreshadow.
 
+## [1.0.0-beta] - 2027-01-02
+
+The first beta. For Minecraft 26.4.1, with OpenGL or Vulkan.
+
+### Added
+
+- The shadow cache now works with Vulkan too
+- Frame generation (experimental, off by default), with OpenGL and Vulkan: extra frames between the real ones, adjusted to the current camera view, so that moving the camera looks smoother. Mobs, water and animations still move at the real frame rate.
+- A switch "Frame generation*" on the Foreshadow page in Video Settings, and a key binding without a default key
+- Lines on the F3 screen: the version, whether the shadow cache and frame generation are on, and the real and shown frames per second
+- `/foreshadow` shows the status of frame generation too
+
+### Changed
+
+- "Prefer OpenGL" is no longer needed. The player can choose either API.
+
+### Known limits
+
+- Frame generation lowers the real frame rate and can add some delay: on one laptop, with one run each, 19% fewer real frames with OpenGL and 13% fewer with Vulkan, while the screen showed about 160 frames per second
+- With OpenGL, frame generation only works on Windows
+- The edges of the screen can warp in very fast turns, and there can be slight ghosting around an item in the hand
+- With Vulkan, the game can draw more frames than the screen shows. On one laptop, the shadow cache raised the drawn frames by about 9%, but not the shown ones.
+- On Minecraft 26.4.1, only Complementary Unbound has been tried in the game
+- Not tested: AMD and Intel graphics cards, Linux, macOS, and frame generation with overlays such as OBS and Discord
+
 ## [0.4.1-alpha] - 2027-01-01
 
 For Minecraft 26.4.1. With Minecraft 26.3, stay on 0.4.0-alpha.
