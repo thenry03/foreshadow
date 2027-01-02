@@ -142,7 +142,7 @@ final class VulkanPresenter extends Presenter {
 	}
 
 	@Override
-	protected boolean present(FrameHandover.Copy copy) {
+	protected boolean present(FrameHandover.Copy copy, long slotStart, boolean first) {
 		long number = presents + 1;
 		int turn = (int) (number % IN_FLIGHT);
 		if (number > IN_FLIGHT) {

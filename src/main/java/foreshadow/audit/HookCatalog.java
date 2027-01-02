@@ -24,6 +24,7 @@ public final class HookCatalog {
 	private static final String FRAME_GEN_SURFACE = MIXIN_PACKAGE + "FrameGenSurfaceMixin";
 	private static final String FRAME_GEN_GL_SURFACE = MIXIN_PACKAGE + "FrameGenGlSurfaceMixin";
 	private static final String GL_SURFACE = "com.mojang.renderpearl.backend.opengl.GlSurface";
+	private static final String FRAME_GEN_IRIS_PIPELINE = MIXIN_PACKAGE + "FrameGenIrisPipelineMixin";
 	private static final String SHADOW_PASS_DESCRIPTOR = "(Lnet/irisshaders/iris/mixin/LevelRendererAccessor;"
 			+ "Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Z)V";
 
@@ -173,11 +174,34 @@ public final class HookCatalog {
 			GL_SURFACE, "close",
 			"()V",
 			"foreshadow$frameGenGlClose", Expectation.SOMETIMES);
+	/** Frame generation: with OpenGL, the moment of a frame's camera. */
+	public static final Hook FRAME_GEN_FRAME_START = new Hook("frameGen.frameStart",
+			MIXIN_PACKAGE + "FrameGenMinecraftMixin", MINECRAFT, "runTick", "(Z)V",
+			"foreshadow$frameGenFrameStart", Expectation.EVERY_FRAME);
+	/** Frame generation: with OpenGL, where a frame is seen from. */
+	public static final Hook FRAME_GEN_LEVEL_BEGIN = new Hook("frameGen.levelBegin", FRAME_GEN_IRIS_PIPELINE,
+			IRIS_PIPELINE, "beginLevelRendering", "()V",
+			"foreshadow$frameGenLevelBegin", Expectation.EVERY_FRAME);
+	/** Frame generation: with OpenGL, the depth of the finished world. */
+	public static final Hook FRAME_GEN_LEVEL_END = new Hook("frameGen.levelEnd", FRAME_GEN_IRIS_PIPELINE,
+			IRIS_PIPELINE, "finalizeLevelRendering", "()V",
+			"foreshadow$frameGenLevelEnd", Expectation.EVERY_FRAME);
+	/** Frame generation: with OpenGL, the picture before the GUI. */
+	public static final Hook FRAME_GEN_BEFORE_GUI = new Hook("frameGen.beforeGui",
+			MIXIN_PACKAGE + "FrameGenGameRendererMixin", "net.minecraft.client.renderer.GameRenderer", "render", "()V",
+			"foreshadow$frameGenBeforeGui", Expectation.EVERY_FRAME);
+	/** Frame generation: with OpenGL, the GUI's draws; there may be none, as for a spectator. */
+	public static final Hook FRAME_GEN_GUI_DRAWN = new Hook("frameGen.guiDrawn",
+			MIXIN_PACKAGE + "FrameGenGuiRendererMixin", "net.minecraft.client.gui.render.GuiRenderer", "executeDrawRange",
+			"(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/pipeline/RenderTarget;"
+					+ "Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;II)V",
+			"foreshadow$frameGenGuiDrawn", Expectation.SOMETIMES);
 
 	/** Every hook of the frame generation module. */
 	public static final List<Hook> FRAME_GEN = List.of(FRAME_GEN_QUEUE, FRAME_GEN_PRIORITY, FRAME_GEN_ACQUIRE,
 			FRAME_GEN_BLIT, FRAME_GEN_PRESENT, FRAME_GEN_CONFIGURE, FRAME_GEN_CLOSE, FRAME_GEN_GL_ACQUIRE,
-			FRAME_GEN_GL_BLIT, FRAME_GEN_GL_PRESENT, FRAME_GEN_GL_CONFIGURE, FRAME_GEN_GL_CLOSE);
+			FRAME_GEN_GL_BLIT, FRAME_GEN_GL_PRESENT, FRAME_GEN_GL_CONFIGURE, FRAME_GEN_GL_CLOSE,
+			FRAME_GEN_FRAME_START, FRAME_GEN_LEVEL_BEGIN, FRAME_GEN_LEVEL_END, FRAME_GEN_BEFORE_GUI, FRAME_GEN_GUI_DRAWN);
 
 	public static final List<Hook> ALL = all();
 

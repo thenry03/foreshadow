@@ -80,6 +80,33 @@ class FrameHandoverTest {
 	}
 
 	@Test
+	void aCopyThatIsNeverHandedOverIsNotLost() {
+		handOver(1);
+		drawn = 1;
+		take();
+		for (int i = 0; i < 2 * FrameHandover.COPIES; i++) {
+			assertNotNull(handover.beginWrite(value -> value <= shown));
+		}
+		FrameHandover.Copy second = handOver(2);
+		drawn = 2;
+		assertSame(second, take());
+	}
+
+	@Test
+	void aCopyIsNewAgainWhenItHoldsAnotherFrame() {
+		FrameHandover.Copy first = handOver(1);
+		first.presented = true;
+		drawn = 1;
+		take();
+		assertTrue(first.presented);
+		handOver(2);
+		drawn = 2;
+		take();
+		assertSame(first, handOver(3));
+		assertFalse(first.presented);
+	}
+
+	@Test
 	void theGameWaitsOnlyWhileADrawnFrameIsLeftToShow() {
 		handOver(1);
 		handOver(2);

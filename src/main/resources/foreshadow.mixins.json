@@ -7,7 +7,11 @@
   "client": [
     "AuditClockMixin",
     "FrameGenCommandEncoderAccessor",
+    "FrameGenGameRendererMixin",
     "FrameGenGlSurfaceMixin",
+    "FrameGenGuiRendererMixin",
+    "FrameGenIrisPipelineMixin",
+    "FrameGenMinecraftMixin",
     "FrameGenPhysicalDeviceMixin",
     "FrameGenSurfaceMixin",
     "FrameGenVulkanBackendMixin",

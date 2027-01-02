@@ -24,6 +24,8 @@ final class FrameHandover {
 		long drawn;
 		/** The mark at which it has finished the last present of it, or 0. Set by the presenter thread. */
 		long shown;
+		/** Whether the frame has been shown before. Set by the presenter thread. */
+		boolean presented;
 
 		Copy(int index) {
 			this.index = index;
@@ -45,7 +47,8 @@ final class FrameHandover {
 	}
 
 	/**
-	 * Takes a copy to write, or null if all of them are still needed. Render thread.
+	 * Takes a copy to write, or null if all of them are still needed. One taken before and never handed over is given back
+	 * first. Render thread.
 	 *
 	 * @param presentDone whether the GPU has passed a mark of a present.
 	 */
@@ -62,6 +65,7 @@ final class FrameHandover {
 
 	/** Gives the copy being written to the presenter, which shows it once the GPU has drawn it. Render thread. */
 	synchronized void handOver() {
+		writing.presented = false;
 		waiting.addLast(writing);
 		writing = null;
 	}

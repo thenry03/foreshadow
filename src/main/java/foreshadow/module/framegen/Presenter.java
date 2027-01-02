@@ -18,6 +18,7 @@ import foreshadow.Foreshadow;
  * <p>A mark is a number that stands for a moment of the GPU's work.
  */
 public abstract class Presenter {
+	static final int NO_COPY = -1;
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 	private static final long ROOM_TIMEOUT_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
 	private static final long ATTACH_TIMEOUT_SECONDS = 5;
@@ -31,6 +32,7 @@ public abstract class Presenter {
 	private final long slotNanos;
 
 	// Render thread
+	private FrameHandover.Copy reserved;
 	private FrameHandover.Copy writing;
 	private long frames;
 	private long framesWithoutCopy;
@@ -80,9 +82,11 @@ public abstract class Presenter {
 	/**
 	 * Shows a copy and sets {@code copy.shown} to the mark at which the GPU no longer needs it.
 	 *
+	 * @param slotStart when the slot starts, {@code System.nanoTime}.
+	 * @param first whether this is the first showing of that frame.
 	 * @return whether it was shown.
 	 */
-	protected abstract boolean present(FrameHandover.Copy copy);
+	protected abstract boolean present(FrameHandover.Copy copy, long slotStart, boolean first);
 
 	/** Also after an {@link #attach()} that failed. */
 	protected abstract void detach();
@@ -118,10 +122,22 @@ public abstract class Presenter {
 		return outdated;
 	}
 
+	/**
+	 * Takes the copy for the frame that is still being drawn, so that parts of it can be captured on the way. It is not lost
+	 * if that frame never comes.
+	 *
+	 * @return its index, or {@link #NO_COPY} if all of them are still needed.
+	 */
+	final int reserveCopy() {
+		reserved = handover.beginWrite(this::isShown);
+		return reserved == null ? NO_COPY : reserved.index;
+	}
+
 	/** In place of the game's copy into the window. */
 	final void copyFrame(CommandEncoderBackend encoder, GpuTexture frame) {
 		frames++;
-		writing = handover.beginWrite(this::isShown);
+		writing = reserved == null ? handover.beginWrite(this::isShown) : reserved;
+		reserved = null;
 		if (writing == null) {
 			framesWithoutCopy++;
 		} else {
@@ -153,7 +169,7 @@ public abstract class Presenter {
 	}
 
 	/** After {@link #stop()}. */
-	final String counts() {
+	String counts() {
 		return frames + " frames drawn, " + presents + " shown, " + late + " of them late, " + handover.skipped()
 				+ " skipped, " + framesWithoutCopy + " without a copy, longest gap " + longestGapNanos / 1000 + " us; "
 				+ times;
@@ -193,7 +209,8 @@ public abstract class Presenter {
 		FrameHandover.Copy copy = handover.takeNewest(this::isDrawn);
 		done(StepTimes.Step.CHOOSE);
 		try {
-			if (copy != null && present(copy)) {
+			if (copy != null && present(copy, slot, !copy.presented)) {
+				copy.presented = true;
 				long now = System.nanoTime();
 				long gap = lastShownNanos == 0 ? 0 : now - lastShownNanos;
 				longestGapNanos = Math.max(longestGapNanos, gap);

@@ -12,6 +12,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanPhysicalDevice;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.IntIntPair;
 import net.fabricmc.loader.api.FabricLoader;
+import net.irisshaders.iris.Iris;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.sdl.SDLVideo;
 import org.lwjgl.sdl.SDLVulkan;
@@ -23,14 +24,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import foreshadow.Foreshadow;
+import foreshadow.audit.Hook;
 import foreshadow.audit.HookCatalog;
 import foreshadow.module.Module;
 import foreshadow.module.shadowcache.ShadowCacheModule;
 
 /**
- * Experiment, not a feature yet: shows the last frame again between the real ones, to see how evenly that can be done and
- * what it costs. In a world it follows the switch of the shadow cache, so that the benchmark can turn it on and off, and
- * the log has the counts. Only if the file {@value #SWITCH_FILE} is in the config folder.
+ * Experiment, not a feature yet: shows the last frame again between the real ones, with OpenGL as seen from where the
+ * camera is by then, to see how evenly that can be done and what it costs. In a world it follows the switch of the shadow
+ * cache, so that the benchmark can turn it on and off, and the log has the counts. Only if the file {@value #SWITCH_FILE}
+ * is in the config folder.
  */
 public final class FrameGenModule extends Module {
 	public static final String ID = "frameGen";
@@ -41,8 +44,10 @@ public final class FrameGenModule extends Module {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 
+	private final CameraPath path = new CameraPath();
 	private ExtraQueue queue;
 	private Presenter presenter;
+	private FrameCapture capture;
 	private long presenterStart;
 
 	private FrameGenModule() {
@@ -83,6 +88,17 @@ public final class FrameGenModule extends Module {
 	/** Whether the presenter thread has the window. */
 	public boolean presenting() {
 		return presenter != null;
+	}
+
+	/** What captures the game's frames while the presenter thread has the window, or null with Vulkan. */
+	public FrameCapture capture() {
+		return capture;
+	}
+
+	@Override
+	protected boolean expectsHookNow(Hook hook) {
+		return capture != null && (hook == HookCatalog.FRAME_GEN_FRAME_START || hook == HookCatalog.FRAME_GEN_BEFORE_GUI
+				|| Iris.isPackInUseQuick());
 	}
 
 	/**
@@ -126,7 +142,10 @@ public final class FrameGenModule extends Module {
 	}
 
 	public Presenter withOpenGl(int width, int height, long slotNanos) {
-		return new OpenGlPresenter(width, height, slotNanos);
+		path.clear();
+		OpenGlPresenter made = new OpenGlPresenter(width, height, slotNanos, path);
+		capture = made.capture();
+		return made;
 	}
 
 	public void onBlit(CommandEncoderBackend encoder, GpuTexture frame) {
@@ -146,6 +165,7 @@ public final class FrameGenModule extends Module {
 		LOGGER.info(Foreshadow.LOG_PREFIX + "frame generation for {} ms: {}",
 				(System.nanoTime() - presenterStart) / 1_000_000, presenter.counts());
 		presenter = null;
+		capture = null;
 	}
 
 	/** The refresh rate of the screen the window is on, or 0. */
