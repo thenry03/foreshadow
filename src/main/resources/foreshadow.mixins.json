@@ -6,6 +6,8 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AuditClockMixin",
+    "DebugScreenEntriesMixin",
+    "DebugScreenEntryListMixin",
     "FrameGenCommandEncoderAccessor",
     "FrameGenCommandEncoderMixin",
     "FrameGenGameRendererMixin",

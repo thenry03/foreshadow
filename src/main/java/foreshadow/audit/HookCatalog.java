@@ -13,6 +13,7 @@ import foreshadow.audit.Hook.Expectation;
 public final class HookCatalog {
 	private static final String MIXIN_PACKAGE = "foreshadow.mixin.";
 	private static final String MINECRAFT = "net.minecraft.client.Minecraft";
+	private static final String DEBUG_SCREEN = "net.minecraft.client.gui.components.debug.";
 	private static final String IRIS_PIPELINE = "net.irisshaders.iris.pipeline.IrisRenderingPipeline";
 	private static final String SHADOW_RENDERER = "net.irisshaders.iris.shadows.ShadowRenderer";
 	private static final String RENDER_SECTION_MANAGER =
@@ -31,6 +32,15 @@ public final class HookCatalog {
 	/** Per-frame clock of the hook audit itself: {@code Minecraft.runTick} runs once per frame. */
 	public static final Hook AUDIT_CLOCK = new Hook("core.auditClock", MIXIN_PACKAGE + "AuditClockMixin", MINECRAFT,
 			"runTick", "(Z)V", "foreshadow$auditClock", Expectation.EVERY_FRAME);
+
+	/** F3: the game knows the mod's lines. Without this or the next one they are missing, and nothing else. */
+	public static final Hook DEBUG_ENTRY = new Hook("core.debugEntry", MIXIN_PACKAGE + "DebugScreenEntriesMixin",
+			DEBUG_SCREEN + "DebugScreenEntries", "bootstrap", "(Lnet/minecraft/core/WritableRegistry;)V",
+			"foreshadow$debugEntry", Expectation.SOMETIMES);
+	/** F3: and shows them. */
+	public static final Hook DEBUG_ENTRY_SHOWN = new Hook("core.debugEntryShown",
+			MIXIN_PACKAGE + "DebugScreenEntryListMixin", DEBUG_SCREEN + "DebugScreenEntryList", "rebuildCurrentList", "()V",
+			"foreshadow$debugEntryShown", Expectation.SOMETIMES);
 
 	/** Shadow cache: decides about the frame before Iris clears the shadow map; only with a shader pack in use. */
 	public static final Hook SHADOW_CACHE_BEGIN = new Hook("shadowCache.begin",
@@ -221,6 +231,8 @@ public final class HookCatalog {
 	private static List<Hook> all() {
 		List<Hook> hooks = new ArrayList<>();
 		hooks.add(AUDIT_CLOCK);
+		hooks.add(DEBUG_ENTRY);
+		hooks.add(DEBUG_ENTRY_SHOWN);
 		hooks.addAll(SHADOW_CACHE);
 		hooks.addAll(FRAME_GEN);
 		return List.copyOf(hooks);

@@ -19,12 +19,30 @@ final class Pace {
 	private long lateNanos;
 	private long firstShowings;
 	private long delayNanos;
+	private long secondStart;
+	private long realThisSecond;
+	private long shownThisSecond;
+	private String lastSecond;
 
 	/** The game begins a frame and has just read the mouse. */
 	synchronized void started(long now) {
 		slowest = lastStart == 0 ? 0 : Math.max(slowest, now - lastStart);
 		lastStart = now;
 		real++;
+		if (secondStart == 0 || now - secondStart >= NANOS_PER_SECOND) {
+			double seconds = (now - secondStart) / NANOS_PER_SECOND;
+			lastSecond = secondStart == 0 ? null : String.format(Locale.ROOT, "%.0f real, %.0f shown",
+					realThisSecond / seconds, shownThisSecond / seconds);
+			secondStart = now;
+			realThisSecond = 0;
+			shownThisSecond = 0;
+		}
+		realThisSecond++;
+	}
+
+	/** Frames of the last second for the player, or null before there was one. */
+	synchronized String lastSecond() {
+		return lastSecond;
 	}
 
 	synchronized void startedLate(long nanos) {
@@ -40,6 +58,7 @@ final class Pace {
 
 	synchronized void shown() {
 		shown++;
+		shownThisSecond++;
 	}
 
 	/** @return a line for the log every few seconds, otherwise null. */

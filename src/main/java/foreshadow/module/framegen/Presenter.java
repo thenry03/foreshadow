@@ -155,6 +155,11 @@ public abstract class Presenter {
 		}
 	}
 
+	/** Real and shown frames of the last second, or null before there was one. */
+	final String framesPerSecond() {
+		return pace.lastSecond();
+	}
+
 	/** What went wrong, or null. */
 	final String failure() {
 		return failure;

@@ -277,6 +277,11 @@ public final class FrameGenModule extends Module {
 		return status(enabled(), failureReason(), Iris.isPackInUseQuick());
 	}
 
+	/** Real and shown frames of the last second, or null while no extra frames are shown. Render thread. */
+	public String framesPerSecond() {
+		return presenter == null ? null : presenter.framesPerSecond();
+	}
+
 	static String status(boolean on, String failure, boolean packInUse) {
 		if (!on) {
 			return NAME + ": off";
