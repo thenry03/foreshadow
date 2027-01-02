@@ -20,8 +20,6 @@ final class FrameHandover {
 	static final class Copy {
 		/** Which texture it is. */
 		final int index;
-		/** When the game began the frame, {@code System.nanoTime}, or 0 if that is not known. Set by the render thread. */
-		long begun;
 		/** The mark at which the GPU has drawn and copied the frame. Set by the render thread. */
 		long drawn;
 		/** The mark at which it has finished the last present of it, or 0. Set by the presenter thread. */
@@ -39,7 +37,6 @@ final class FrameHandover {
 	private final Deque<Copy> waiting = new ArrayDeque<>();
 	private Copy writing;
 	private Copy newest;
-	private Copy reading;
 	private long skipped;
 
 	FrameHandover() {
@@ -57,7 +54,7 @@ final class FrameHandover {
 	synchronized Copy beginWrite(LongPredicate presentDone) {
 		writing = null;
 		for (Copy copy : copies) {
-			if (copy != newest && copy != reading && !waiting.contains(copy) && presentDone.test(copy.shown)) {
+			if (copy != newest && !waiting.contains(copy) && presentDone.test(copy.shown)) {
 				writing = copy;
 				break;
 			}
@@ -97,8 +94,8 @@ final class FrameHandover {
 	}
 
 	/**
-	 * Takes the newest frame the GPU has drawn, or the last one shown if there is no newer one, or null. Presenter
-	 * thread; ends with {@link #release()}.
+	 * Takes the newest frame the GPU has drawn, or the last one shown if there is no newer one, or null. Nobody
+	 * writes to it before there is a newer one. Presenter thread.
 	 *
 	 * @param drawn whether the GPU has passed a mark of a copy.
 	 */
@@ -115,12 +112,7 @@ final class FrameHandover {
 				break;
 			}
 		}
-		reading = newest;
-		return reading;
-	}
-
-	synchronized void release() {
-		reading = null;
+		return newest;
 	}
 
 	/** Frames that were drawn and never shown. */

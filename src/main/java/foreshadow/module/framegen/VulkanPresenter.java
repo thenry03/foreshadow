@@ -91,7 +91,7 @@ final class VulkanPresenter extends Presenter {
 	 */
 	VulkanPresenter(VulkanDevice device, WindowImages window, ExtraQueue extra, long gameCount, long slotNanos,
 			CameraPath path, RenderTarget main, GpuContexts gameContexts) {
-		super(slotNanos, FrameGenSwitch.FOLLOWS_SHADOW_CACHE);
+		super(slotNanos);
 		lower(gameContexts);
 		this.device = device;
 		this.window = window;

@@ -2,6 +2,7 @@ package foreshadow.module.framegen;
 
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.util.concurrent.TimeUnit;
 import java.util.function.LongFunction;
 
 import com.mojang.renderpearl.api.textures.GpuTexture;
@@ -28,7 +29,6 @@ import foreshadow.Foreshadow;
 import foreshadow.audit.Hook;
 import foreshadow.audit.HookCatalog;
 import foreshadow.module.Module;
-import foreshadow.module.shadowcache.ShadowCacheModule;
 
 /**
  * Shows the last frame again between the real ones, as seen from where the camera is by then. Only in a world and with a
@@ -39,6 +39,7 @@ public final class FrameGenModule extends Module {
 	public static final FrameGenModule INSTANCE = new FrameGenModule();
 
 	private static final String NAME = "Frame generation";
+	private static final long SCREEN_CHECK_NANOS = TimeUnit.SECONDS.toNanos(1);
 	private static final Logger LOGGER = LoggerFactory.getLogger(Foreshadow.MOD_ID);
 
 	private final CameraPath path = new CameraPath();
@@ -48,6 +49,7 @@ public final class FrameGenModule extends Module {
 	private Presenter presenter;
 	private FrameCapture capture;
 	private long presenterStart;
+	private long screenChecked;
 
 	private FrameGenModule() {
 		super(ID, NAME, HookCatalog.FRAME_GEN);
@@ -149,8 +151,8 @@ public final class FrameGenModule extends Module {
 			return false;
 		}
 		boolean wanted = active() && Minecraft.getInstance().level != null && Iris.isPackInUseQuick()
-				&& (!FrameGenSwitch.FOLLOWS_SHADOW_CACHE || ShadowCacheModule.INSTANCE.enabled()) && !isInBackground();
-		if (presenter != null && (!wanted || presenter.outdated())) {
+				&& !isInBackground();
+		if (presenter != null && (!wanted || presenter.outdated() || screenChanged(now))) {
 			giveBack();
 			return false;
 		}
@@ -290,6 +292,16 @@ public final class FrameGenModule extends Module {
 			return NAME + ": off. " + failure;
 		}
 		return NAME + (packInUse ? ": on" : ": waiting for a shader pack");
+	}
+
+	/** The window may move to another screen, or the player may change the refresh rate. */
+	private boolean screenChanged(long now) {
+		if (now - screenChecked < SCREEN_CHECK_NANOS) {
+			return false;
+		}
+		screenChecked = now;
+		double hertz = hertz();
+		return hertz > 0 && !presenter.fits(SlotClock.slotNanos(hertz));
 	}
 
 	/** The refresh rate of the screen the window is on, or 0. */

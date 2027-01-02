@@ -27,7 +27,6 @@ class FrameHandoverTest {
 
 	private FrameHandover.Copy take() {
 		FrameHandover.Copy copy = handover.takeNewest(value -> value <= drawn);
-		handover.release();
 		return copy;
 	}
 
@@ -68,7 +67,6 @@ class FrameHandoverTest {
 		FrameHandover.Copy second = handOver(2);
 		assertNotSame(first, second);
 		drawn = 2;
-		handover.release();
 		assertSame(second, take());
 		// no longer the newest, but the GPU still reads it for its last present
 		for (int i = 0; i < FrameHandover.COPIES - 2; i++) {

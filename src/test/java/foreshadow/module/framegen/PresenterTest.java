@@ -41,7 +41,7 @@ class PresenterTest {
 		final Map<Integer, Integer> priorities = new ConcurrentHashMap<>(Map.of(64, 0));
 
 		FakePresenter() {
-			super(SLOT_NANOS, false);
+			super(SLOT_NANOS);
 			lower(new GpuContexts(new GpuContexts.Scheduler() {
 				@Override
 				public Integer priority(int handle) {

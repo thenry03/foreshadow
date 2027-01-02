@@ -27,7 +27,6 @@ import foreshadow.check.SupportedVersions;
 import foreshadow.module.Module;
 import foreshadow.module.ModuleRegistry;
 import foreshadow.module.framegen.FrameGenModule;
-import foreshadow.module.framegen.FrameGenSwitch;
 import foreshadow.module.shadowcache.ShadowCacheModule;
 
 /**
@@ -66,7 +65,7 @@ public final class ForeshadowClient implements ClientModInitializer {
 
 	private static void start() {
 		Settings settings = new Settings(FabricLoader.getInstance().getConfigDir().resolve(Settings.FILE_NAME),
-				Map.of(ShadowCacheModule.ID, true, FrameGenModule.ID, FrameGenSwitch.FOLLOWS_SHADOW_CACHE));
+				Map.of(ShadowCacheModule.ID, true, FrameGenModule.ID, false));
 		if (settings.problem() != null) {
 			ChatNotices.INSTANCE.warn(settings.problem());
 		}
