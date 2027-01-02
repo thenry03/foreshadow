@@ -184,7 +184,7 @@ The F3 screen shows the version, whether both features are on, and the real and 
 ### Frame generation
 
 - It lowers the real frame rate and can add some delay. It helps most when the real frame rate is well below the screen's refresh rate. It doesn't step aside by itself when the game is already fast enough.
-- The edges of the screen can warp in very fast turns, and there can be slight ghosting around an item in the hand, such as a torch.
+- The edges of the screen can warp in very fast turns, and there can be ghosting around an item in the hand, such as a torch. The ghosting is much more noticeable with Photon than with Complementary Unbound.
 - Short hiccups are possible, for example while flying into new terrain.
 - In third person and while a menu is open, frames are only repeated and not adjusted to the camera.
 - It keeps running in menus and while the game is paused, so it uses more power there too.

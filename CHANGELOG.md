@@ -23,7 +23,7 @@ The first beta. For Minecraft 26.4.1, with OpenGL or Vulkan.
 - Frame generation lowers the real frame rate and can add some delay: on one laptop, with one run each, 19% fewer real frames with OpenGL and 13% fewer with Vulkan, while the screen showed about 160 frames per second
 - With OpenGL, frame generation only works on Windows
 - With Vulkan, frame generation doesn't work while Minecraft's option "Prefer DXGI Present" is on. That option is off by default.
-- The edges of the screen can warp in very fast turns, and there can be slight ghosting around an item in the hand
+- The edges of the screen can warp in very fast turns, and there can be ghosting around an item in the hand. The ghosting is much more noticeable with Photon than with Complementary Unbound.
 - With Vulkan, the game can draw more frames than the screen shows. On one laptop, the shadow cache raised the drawn frames by about 9%, but not the shown ones.
 - On Minecraft 26.4.1, mostly Complementary Unbound has been tried in the game. Complementary Reimagined, BSL and Photon only got a short check on HIGH.
 - Not tested: AMD and Intel graphics cards, Linux, macOS, and frame generation with overlays such as OBS and Discord
